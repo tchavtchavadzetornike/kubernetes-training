@@ -97,7 +97,7 @@ Every README uses the same structure:
 ## Quick start
 
 ```bash
-git clone <this-repo-url>
+git clone https://github.com/tchavtchavadzetornike/kubernetes-training.git
 cd kubernetes-training/00-setup
 # ...and follow the README
 ```

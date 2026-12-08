@@ -67,7 +67,7 @@ kubectl config set-context --current --namespace=<YOUR_NAMESPACE>
 ### 5. Clone this repository
 
 ```bash
-git clone <this-repo-url>
+git clone https://github.com/tchavtchavadzetornike/kubernetes-training.git
 cd kubernetes-training
 ```
 
