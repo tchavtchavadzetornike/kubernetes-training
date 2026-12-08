@@ -8,6 +8,10 @@
 
 ## ✅ Before the training (day before)
 
+> **Cluster:** EKS in the company AWS account, see [`cluster/README.md`](cluster/README.md).
+> `./cluster/setup.sh` handles namespaces, kubeconfigs, Traefik, the default StorageClass and quotas.
+> The table below is what to double-check afterwards.
+
 | Check | How |
 |---|---|
 | One namespace + kubeconfig per participant | kubeconfig with `namespace:` already set in its context |

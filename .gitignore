@@ -4,3 +4,5 @@
 # never commit cluster credentials
 *.kubeconfig
 kubeconfig*
+cluster/students.txt
+cluster/kubeconfigs/
