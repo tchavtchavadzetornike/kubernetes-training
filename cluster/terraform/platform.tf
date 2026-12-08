@@ -29,7 +29,7 @@ resource "helm_release" "traefik" {
       websecure = { expose = { default = false } } # no certificate/domain -> HTTP only
     }
     service = {
-      type = "LoadBalancer"
+      # type LoadBalancer is the chart default
       annotations = {
         "service.beta.kubernetes.io/aws-load-balancer-type"   = "nlb"
         "service.beta.kubernetes.io/aws-load-balancer-scheme" = "internet-facing"

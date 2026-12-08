@@ -29,7 +29,7 @@ kubectl logs <POD> [--previous]   # 3. What did the app itself say?
 | `curl: Could not resolve host` | Is the Service name right? Same namespace? `kubectl get svc` |
 | `Connection refused` / timeout via a Service | `kubectl describe svc <SVC>` → **Endpoints empty?** → `selector` doesn't match the Pod labels (`kubectl get pods --show-labels`). Or `targetPort` ≠ `containerPort` |
 | Browser: `404 page not found` (plain text) | Traefik found no matching route → check `PathPrefix` and `kubectl get ingressroute` |
-| Browser: blank page / app doesn't load | URL needs a **trailing `/`**. Is `BASE_HREF: "./"` set on the frontend? |
+| Browser: blank page / app doesn't load | URL needs a **trailing `/`**: `http://<host>/<namespace>/` |
 | Browser: `Bad Gateway` | IngressRoute points to a wrong Service name or port, or the Service has no endpoints |
 | Todos randomly appear and disappear | Several backend replicas with **in-memory** storage, or several independent database replicas |
 

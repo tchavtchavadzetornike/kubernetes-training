@@ -19,11 +19,6 @@ spec:
           image: ikirakosyan/demo_frontend:0.8.0
           ports:
             - containerPort: 9080
-          env:
-            # The app is served under a sub-path (/<your-namespace>/) via the IngressRoute.
-            # "./" makes the browser load CSS/JS relative to that path.
-            - name: BASE_HREF
-              value: "./"
           readinessProbe:
             tcpSocket:
               port: 9080

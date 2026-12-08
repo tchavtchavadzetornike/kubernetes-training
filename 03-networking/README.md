@@ -39,7 +39,7 @@ flowchart LR
 
 ### Step 1: Start from a known state
 
-This folder contains the result of module 2, plus one extra setting (`BASE_HREF`, needed for the browser later):
+This folder contains the result of module 2:
 
 ```bash
 kubectl apply -f todo-app-deployment.yaml

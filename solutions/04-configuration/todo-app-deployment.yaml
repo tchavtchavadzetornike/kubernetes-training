@@ -20,10 +20,6 @@ spec:
           ports:
             - containerPort: 9080
           env:
-            # The app is served under a sub-path (/<your-namespace>/) via the IngressRoute.
-            # "./" makes the browser load CSS/JS relative to that path.
-            - name: BASE_HREF
-              value: "./"
             - name: TODO_APP_AUTH
               value: "on"
             - name: TODO_APP_SECURITY_ENABLED

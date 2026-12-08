@@ -59,7 +59,7 @@
 
 ### Module 3: Networking
 - Frontend nginx proxies `/api/*` to **`http://todo-app-backend` (port 80)**. That's why the backend Service **must** be called `todo-app-backend` with `port: 80`.
-- `BASE_HREF: "./"` is required for the sub-path ingress. Otherwise the Angular app loads `/main.js` from the host root → blank page. The old training only set it in module 7, which is why "the trailing slash" problem came up so often.
+- The frontend image (0.8.0) ships with a relative `<base href="">`, so it works under the sub-path. The old `BASE_HREF` env variable has no effect with this image and was removed. The URL **must end with `/`**, otherwise assets are loaded from the host root.
 - Path = namespace name → guaranteed unique in the cluster, no more "pick a unique name" confusion.
 - If the ingress fails for someone: `kubectl port-forward svc/todo-app-frontend 8080:80` (Plan B in the README).
 - **Answers:** 2) Selector ↔ labels, then `targetPort` ↔ `containerPort`. 4) Same as module 2 Q4.
@@ -104,7 +104,6 @@
 | Module 1 bug | already fixed in student repo → nothing to debug | `1.0.0` bug restored |
 | Module 3 "deploy solution of task 2" | pointed to the incomplete template | each module ships its own starting files |
 | Ingress | `%PLACEHOLDER%` syntax, "unique name" guesswork | namespace as path, `<PLACEHOLDER>` everywhere, port-forward fallback |
-| Base href | only in module 7 | from module 3 (where the browser is first used) |
 | Secrets | raw base64 for DB | `stringData` for DB, base64 practice in module 4 |
 | StatefulSet | missing `serviceName`, wrong indentation in README example | fixed |
 | Probes | separate demo app with other labels, DB probe never explained | own app, all 3 probe types, startupProbe |
