@@ -1,0 +1,44 @@
+# PostgreSQL as a StatefulSet.
+# Compared to module 5 there is NO separate PVC file: the StatefulSet
+# creates one PVC per Pod from the "volumeClaimTemplates" section (your TODO).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: todo-app-database
+spec:
+  # The Service that belongs to this StatefulSet (we reuse the one from module 5)
+  serviceName: todo-app-database
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_DATABASE_NAME
+          # TODO (Step 2): mount the volume "data" at /var/lib/postgresql/data (subPath: postgres)
+  # TODO (Step 2): add "volumeClaimTemplates:" here (same indentation as "template:")

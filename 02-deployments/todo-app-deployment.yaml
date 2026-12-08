@@ -1,0 +1,26 @@
+# A Deployment keeps a given number of identical Pods running.
+# If a Pod dies, the Deployment creates a new one automatically.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app
+spec:
+  # How many copies of the Pod should run
+  replicas: 1
+  # Which Pods belong to this Deployment? -> all Pods with these labels
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: full-app
+  # The blueprint for every Pod this Deployment creates
+  template:
+    metadata:
+      # Must match the selector above!
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: full-app
+    spec:
+      # TODO: paste the Pod "spec" from module 1 here
+      #       (everything below "spec:" in 01-pods/todo-app-pod.yaml,
+      #        i.e. "containers:" and "hostAliases:")
+      #       Indent it so that "containers:" lines up with this comment.

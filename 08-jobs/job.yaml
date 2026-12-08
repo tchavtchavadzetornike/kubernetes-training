@@ -1,0 +1,17 @@
+# A Job runs Pods until a given number of them finished successfully - then it stops.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: count-to-five
+spec:
+  completions: 3       # run the task 3 times in total
+  parallelism: 3       # up to 3 Pods at the same time
+  backoffLimit: 2      # give up after 2 failed retries
+  ttlSecondsAfterFinished: 600   # delete the Job (and its Pods) 10 min after it finished
+  template:
+    spec:
+      containers:
+        - name: counter
+          image: busybox:1.36
+          command: ["sh", "-c", "for i in 1 2 3 4 5; do echo \"$(hostname): $i\"; sleep 1; done"]
+      restartPolicy: Never

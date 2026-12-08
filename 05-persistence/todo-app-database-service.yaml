@@ -1,0 +1,14 @@
+# Stable DNS name "todo-app-database" for the PostgreSQL Pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/component: database
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432

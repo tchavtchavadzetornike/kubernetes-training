@@ -1,0 +1,14 @@
+# TODO: replace the two <PLACEHOLDERS> below.
+# Use todo-app-backend-service.yaml as an example.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-frontend
+spec:
+  type: ClusterIP
+  selector:
+    <LABELS_OF_THE_FRONTEND_PODS>
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: <PORT_OF_THE_FRONTEND_CONTAINER>

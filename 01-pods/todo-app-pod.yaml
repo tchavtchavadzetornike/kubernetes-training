@@ -1,0 +1,25 @@
+# A Pod is the smallest deployable unit in Kubernetes.
+# This Pod runs TWO containers side by side. They share the same network,
+# so they can reach each other via "localhost".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: todo-app
+  labels:
+    app.kubernetes.io/name: todo-app
+spec:
+  containers:
+    - name: frontend
+      image: ikirakosyan/demo_frontend:0.8.0
+      ports:
+        - containerPort: 9080
+    - name: backend
+      image: ikirakosyan/demo_backend:1.0.0
+      ports:
+        - containerPort: 8080
+  # The frontend sends API calls to the host "todo-app-backend".
+  # This entry makes that name point to the Pod itself (127.0.0.1).
+  hostAliases:
+    - ip: "127.0.0.1"
+      hostnames:
+        - "todo-app-backend"

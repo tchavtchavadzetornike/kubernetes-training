@@ -1,0 +1,24 @@
+# A CronJob creates a Job on a schedule. The Job creates a Pod that runs to completion.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hello-cronjob
+spec:
+  # ┌───────── minute (0-59)
+  # │ ┌─────── hour (0-23)
+  # │ │ ┌───── day of month (1-31)
+  # │ │ │ ┌─── month (1-12)
+  # │ │ │ │ ┌─ day of week (0-6, Sunday = 0)
+  # * * * * *
+  schedule: "* * * * *"      # = every minute
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: hello
+              image: busybox:1.36
+              # TODO (Step 1): the command to run
+              command:
+          # Jobs must not restart forever: retry only on failure
+          restartPolicy: OnFailure

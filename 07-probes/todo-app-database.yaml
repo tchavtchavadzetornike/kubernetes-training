@@ -1,0 +1,86 @@
+# Starting point for module 7: the complete database (= result of modules 5 + 6).
+# TODO (Step 3): add probes to the postgres container.
+# Database credentials, shared by PostgreSQL and the backend.
+# "stringData" lets you write plain text - Kubernetes base64-encodes it for you.
+# (Fine for a training. In real projects, never commit real passwords to Git!)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-app-database-secret
+type: Opaque
+stringData:
+  POSTGRES_USERNAME: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DATABASE_NAME: kubernetestraining
+  # JDBC connection string for the (Java) backend.
+  # Host "todo-app-database" = the name of the database Service.
+  POSTGRES_DATABASE_URI: jdbc:postgresql://todo-app-database:5432/kubernetestraining
+---
+# Stable DNS name "todo-app-database" for the PostgreSQL Pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/component: database
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432
+---
+# PostgreSQL as a StatefulSet.
+# The StatefulSet creates one PVC per Pod from "volumeClaimTemplates".
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: todo-app-database
+spec:
+  # The Service that belongs to this StatefulSet (we reuse the one from module 5)
+  serviceName: todo-app-database
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_DATABASE_NAME
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: postgres
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

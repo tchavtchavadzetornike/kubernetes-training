@@ -1,0 +1,56 @@
+# Starting point for module 3: frontend and backend as two Deployments
+# (= the result of module 2). Apply this if you didn't finish module 2.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ikirakosyan/demo_frontend:0.8.0
+          ports:
+            - containerPort: 9080
+          env:
+            # The app is served under a sub-path (/<your-namespace>/) via the IngressRoute.
+            # "./" makes the browser load CSS/JS relative to that path.
+            - name: BASE_HREF
+              value: "./"
+      # Temporary trick from module 2: makes the name "todo-app-backend" resolvable.
+      # In this module you replace it with a real Service, then delete these lines.
+      hostAliases:
+        - ip: "127.0.0.1"
+          hostnames:
+            - "todo-app-backend"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          image: ikirakosyan/demo_backend:0.3.0
+          ports:
+            - containerPort: 8080

@@ -1,0 +1,46 @@
+# PostgreSQL database.
+# WARNING: without a volume, all data lives INSIDE the container
+#          and is lost when the Pod is replaced. You fix that in Step 4.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-database
+spec:
+  replicas: 1
+  # Stop the old Pod BEFORE starting the new one.
+  # Two PostgreSQL instances must never use the same data directory at the same time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_DATABASE_NAME
+          # TODO (Step 4): add "volumeMounts:" here
+      # TODO (Step 4): add "volumes:" here

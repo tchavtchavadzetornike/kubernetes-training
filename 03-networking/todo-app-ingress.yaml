@@ -1,0 +1,30 @@
+# Makes the frontend reachable from OUTSIDE the cluster via Traefik.
+# TODO: replace every <YOUR_NAMESPACE> (3x) and the two <...FRONTEND...> placeholders.
+#
+# Your app will be reachable at:  https://<TRAINING_HOST>/<YOUR_NAMESPACE>/
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: todo-app
+spec:
+  routes:
+    - kind: Rule
+      # The path must be unique in the WHOLE cluster -> we use your namespace name
+      match: PathPrefix(`/<YOUR_NAMESPACE>`)
+      middlewares:
+        - name: todo-app-strip-prefix
+      services:
+        - kind: Service
+          name: <NAME_OF_THE_FRONTEND_SERVICE>
+          port: <PORT_OF_THE_FRONTEND_SERVICE>
+---
+# The frontend expects requests at "/", not at "/<YOUR_NAMESPACE>/".
+# This Middleware removes the prefix before forwarding the request.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: todo-app-strip-prefix
+spec:
+  stripPrefix:
+    prefixes:
+      - /<YOUR_NAMESPACE>
