@@ -35,12 +35,10 @@ The frontend image supports **basic authentication** (a browser login popup) via
 
 ### Step 1: Turn on the login with environment variables
 
-1. In [`todo-app-deployment.yaml`](todo-app-deployment.yaml), add two variables to the **frontend** container's `env:` list (below `BASE_HREF`):
+1. In [`todo-app-deployment.yaml`](todo-app-deployment.yaml), add an `env:` list with two variables to the **frontend** container (same indentation as `ports:`):
 
     ```yaml
               env:
-                - name: BASE_HREF
-                  value: "./"
                 - name: TODO_APP_AUTH
                   value: "on"
                 - name: TODO_APP_SECURITY_ENABLED

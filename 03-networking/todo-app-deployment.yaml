@@ -21,11 +21,6 @@ spec:
           image: ikirakosyan/demo_frontend:0.8.0
           ports:
             - containerPort: 9080
-          env:
-            # The app is served under a sub-path (/<your-namespace>/) via the IngressRoute.
-            # "./" makes the browser load CSS/JS relative to that path.
-            - name: BASE_HREF
-              value: "./"
       # Temporary trick from module 2: makes the name "todo-app-backend" resolvable.
       # In this module you replace it with a real Service, then delete these lines.
       hostAliases:
