@@ -22,7 +22,7 @@ This is what you will have built by the end of the training:
 
 ```mermaid
 flowchart LR
-    U([🧑 Browser]) -->|https://&lt;host&gt;/&lt;your-namespace&gt;/| I[IngressRoute<br/>Traefik]
+    U([🧑 Browser]) -->|http://&lt;host&gt;/&lt;your-namespace&gt;/| I[IngressRoute<br/>Traefik]
     subgraph NS [Your namespace]
         I --> FS[Service<br/>todo-app-frontend :80]
         FS --> F[Deployment<br/>frontend :9080]

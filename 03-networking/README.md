@@ -145,7 +145,7 @@ kubectl get pods
 3. Open in your browser (the trainer tells you `<TRAINING_HOST>`):
 
     ```text
-    https://<TRAINING_HOST>/<YOUR_NAMESPACE>/
+    http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
     ```
 
     > ⚠️ The **trailing slash `/`** at the end is important. Without it the page loads blank.

@@ -1,7 +1,7 @@
 # Makes the frontend reachable from OUTSIDE the cluster via Traefik.
 # TODO: replace every <YOUR_NAMESPACE> (3x) and the two <...FRONTEND...> placeholders.
 #
-# Your app will be reachable at:  https://<TRAINING_HOST>/<YOUR_NAMESPACE>/
+# Your app will be reachable at:  http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
