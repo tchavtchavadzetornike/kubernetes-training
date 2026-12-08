@@ -1,4 +1,0 @@
-# One participant per line = their namespace name (lowercase, a-z 0-9 -).
-# Copy to students.txt (git-ignored) and edit.
-max-mustermann
-erika-musterfrau

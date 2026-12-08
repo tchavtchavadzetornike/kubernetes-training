@@ -4,5 +4,9 @@
 # never commit cluster credentials
 *.kubeconfig
 kubeconfig*
-cluster/students.txt
 cluster/kubeconfigs/
+cluster/terraform/.terraform/
+cluster/terraform/*.tfstate*
+cluster/terraform/terraform.tfvars
+cluster/terraform/.terraform.lock.hcl.bak
+cluster/terraform/tfplan
