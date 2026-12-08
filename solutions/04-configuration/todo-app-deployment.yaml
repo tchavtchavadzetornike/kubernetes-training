@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ikirakosyan/demo_frontend:0.8.0
+          ports:
+            - containerPort: 9080
+          env:
+            # The app is served under a sub-path (/<your-namespace>/) via the IngressRoute.
+            # "./" makes the browser load CSS/JS relative to that path.
+            - name: BASE_HREF
+              value: "./"
+            - name: TODO_APP_AUTH
+              value: "on"
+            - name: TODO_APP_SECURITY_ENABLED
+              value: "on"
+            - name: TODO_APP_AUTH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-basic-auth
+                  key: username
+            - name: TODO_APP_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-basic-auth
+                  key: password
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          image: ikirakosyan/demo_backend:0.3.0
+          ports:
+            - containerPort: 8080

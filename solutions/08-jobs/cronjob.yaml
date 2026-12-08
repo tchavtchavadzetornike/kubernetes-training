@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hello-cronjob
+spec:
+  schedule: "* * * * *"
+  successfulJobsHistoryLimit: 1   # Step 3
+  failedJobsHistoryLimit: 1       # Step 3
+  concurrencyPolicy: Forbid       # Step 4: don't start a new run while the old one is still running
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: hello
+              image: busybox:1.36
+              command:
+                - /bin/sh
+                - -c
+                - date; sleep 90; echo Hello from the Kubernetes cluster   # Step 4 version
+          restartPolicy: OnFailure

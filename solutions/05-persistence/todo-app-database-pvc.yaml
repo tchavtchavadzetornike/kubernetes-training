@@ -1,0 +1,13 @@
+# A PersistentVolumeClaim (PVC) is a request for storage:
+# "I need 1 GiB of disk that one node can read and write."
+# Kubernetes finds or creates a matching disk (PersistentVolume) for it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-app-database-data
+spec:
+  accessModes:
+    - ReadWriteOnce        # one node at a time may mount it read-write
+  resources:
+    requests:
+      storage: 1Gi

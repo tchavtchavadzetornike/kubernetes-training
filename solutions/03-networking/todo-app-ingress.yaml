@@ -1,0 +1,24 @@
+# Example for the namespace "max-mustermann"
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: todo-app
+spec:
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/max-mustermann`)
+      middlewares:
+        - name: todo-app-strip-prefix
+      services:
+        - kind: Service
+          name: todo-app-frontend
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: todo-app-strip-prefix
+spec:
+  stripPrefix:
+    prefixes:
+      - /max-mustermann
