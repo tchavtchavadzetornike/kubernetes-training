@@ -1,6 +1,6 @@
 # Trainer script: slide by slide
 
-Just talk like normal. Lines in quotes are ideas for what to say, not something to read out. → means do this.
+Lines in quotes are what you can say. → means do this.
 Slide numbers match `slides/kubernetes-training.pptx`.
 
 ---
@@ -16,279 +16,283 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 # DAY 1 · Thursday
 
 ### Slide 1: Title (12:00)
-"Hey everyone, welcome! So for the next two afternoons we're just going to build stuff. We start with one Pod and end up with a full app: database, login, health checks. Everyone gets their own corner of a real AWS cluster, so go wild."
-→ Give people a minute to join.
+"Hello everyone, welcome. For the next two days we will build an app on Kubernetes, step by step. We start with one Pod. At the end we have a full app with a database, a login and health checks. Everyone has their own namespace on a real AWS cluster."
+→ Wait a minute until everyone has joined.
 
 ### Slide 2: Why Kubernetes
-"Basically: you tell Kubernetes what you want running, and it takes care of the rest. Container crashes? It just starts it again. You're not babysitting servers anymore."
+"Why Kubernetes? You tell it what should run. Kubernetes starts it and keeps it running. If a container crashes, Kubernetes starts it again."
 
 ### Slide 3: Agenda
-"Today's the basics plus modules 0 to 4. Every module's the same deal: I talk for a few minutes, then you do it yourself."
+"Today we do the basics and modules 0 to 4. Each module: I explain a little, then you do the exercise yourself."
 
 ### Slide 4: Two days
-"Goal for tonight: the app running in your browser, with a login. Tomorrow we give it a database and make Kubernetes watch its health."
+"At the end of today, the app runs in your browser with a login. Tomorrow we add a database and health checks."
 
 ### Slide 5: Today's times
-"Long break around 3, plus a few short ones. Shout if you need one earlier."
-→ Quick intro round: name, team, have you used Kubernetes before, what do you want out of this. Remember who's new.
+"We have one long break at about 15:10 and some short breaks."
+→ Introduction round: name, team, Kubernetes experience, what they want to learn. Note who is new to Kubernetes.
 
 ### Slide 6: "You say what you want"
-"If you remember one thing today, make it this. You don't tell Kubernetes *how* to do stuff, you tell it *what* you want. It keeps checking reality against that and fixes whatever's off."
+"This is the most important idea. You write in YAML what you want. Kubernetes checks all the time what is really running. If something is different, it fixes it."
 
 ### Slide 7: What happens on kubectl apply
-"So what actually happens when you hit apply? You write YAML, it goes to the API server, gets saved in etcd, the scheduler finds a node with space, kubelet starts the containers. And the controllers keep checking forever. That's why when you delete a Pod, it just comes back."
+"What happens when you run kubectl apply? The YAML goes to the API server and is saved in etcd. The scheduler picks a node. The kubelet on that node starts the containers. The controllers keep checking. This is why a deleted Pod comes back."
 
 ### Slide 8: The parts of a cluster
-"Big picture: there's the control plane, that's the brain, it decides stuff. And there are worker nodes, which actually run your containers. On EKS, Amazon runs the brain for us, so we only deal with the nodes."
+"A cluster has two parts. The control plane decides. The worker nodes run your containers. On EKS, AWS runs the control plane for us. We only use the nodes."
 
 ### Slide 9: Who does what
-"Quick tour of who does what." → One line per row, don't go deep.
-"Main two to remember: the API server is the only way in, everything goes through it. And kubelet is the little worker sitting on every node."
+"Here is what each part does."
+→ One sentence per row.
+"The two most important: the API server is the only way into the cluster. The kubelet runs on every node and starts the containers."
 
 ### Slide 10: Our cluster on AWS
-"Our cluster's in Frankfurt, two machines, not exposed to the internet directly. Your kubectl talks to the EKS API with your token. Your browser goes through a load balancer, then Traefik, then your app."
+"Our cluster runs in Frankfurt on two machines. Your kubectl talks to the EKS API with your token. Your browser goes through an AWS load balancer to Traefik, and then to your app."
 
 ### Slide 11: Resources
-"We've got 4 CPUs and 16 gigs for all of us. You each get a slice: 3 CPU, 5 gigs. If a container goes over 1 gig of memory it gets killed, that's OOMKilled. And if there's no space anywhere, your Pod just sits in Pending."
+"The cluster has 4 CPUs and 16 GB memory in total. Each of you can use up to 3 CPUs and 5 GB. A container that uses more than 1 GB memory is stopped. You will see OOMKilled. If there is no space on any node, the Pod stays Pending."
 
 ### Slide 12: Already running
-"Just so you're not surprised: some stuff is already running before we start. Networking, DNS, the disk driver, Traefik. You can't see it or touch it, and that's on purpose."
+"Some things already run on the cluster: networking, DNS, the disk driver and Traefik. You can't see or change them."
 
 ### Slide 13: Four parts of YAML
-"Every YAML file looks the same: apiVersion, kind, metadata, spec. Once you can read one, you can read them all. Heads up: most errors today will be spaces. Two spaces, no tabs."
+"Every YAML file has four parts: apiVersion, kind, metadata and spec. If you can read one, you can read all of them. Most errors come from wrong spaces. Use two spaces, never tabs."
 
 ### Slide 14: The Todo app
-"Here's the app. Frontend's a web page, backend's a Java API, and Postgres for the data. Today it's frontend and backend, the database comes tomorrow."
+"This is our app. The frontend is a web page. The backend is a Java API. PostgreSQL stores the data. Today we use the frontend and backend. The database comes tomorrow."
 
 ### Slide 15: From one Pod to the full app
-"Every module adds one piece. Today we do 1 to 4."
+"Each module adds one part. Today we do 1 to 4."
 
 ### Slide 16: Your playground
-"Your namespace is just your name. You literally can't break anything for anyone else, so experiment. Your app lives at this URL, and don't forget the slash at the end, it matters."
+"Your namespace has your name. You can't break anything for others, so feel free to try things. Your app is at this URL. Don't forget the slash at the end."
 → Paste the real URL in the chat.
 
 ### Slide 17: How each module works
-"Every README follows the same pattern. Try it yourself first, open the hint only if you're stuck. There's also a cheatsheet and a troubleshooting page."
+"Every README has the same structure. Try it yourself first. Open the hint only if you are stuck. You also have a cheatsheet and a troubleshooting page."
 
 ---
 
 ## Module 0 · Setup (13:00)
 
 ### Slide 18: Get connected
-"Alright, let's get everyone connected. kubectl is how you talk to the cluster, and your kubeconfig tells it where to go and who you are."
+"First we connect to the cluster. kubectl is the tool. Your kubeconfig file says which cluster and who you are."
 
 ### Slide 19: Get connected (steps)
-"Go through these four, and drop a 'done' in the chat when kubectl get pods says No resources found."
-→ Windows people: $env:KUBECONFIG="C:\...\name.kubeconfig"
-→ Weird error? Probably the wrong path. kubectl config view --minify shows what it's using.
+"Please do these four steps. Write 'done' in the chat when kubectl get pods shows: No resources found."
+→ Windows: $env:KUBECONFIG="C:\...\name.kubeconfig"
+→ Error? Usually a wrong path. kubectl config view --minify shows which file is used.
 
 ### Slide 20: Six commands
-"These six commands will get you through the whole day. And when something's broken: describe, scroll down to Events. That solves like 80% of problems."
+"You need these six commands today. If something doesn't work, run describe and look at the Events at the bottom. This finds most problems."
 
 ---
 
 ## Module 1 · Pods (13:20)
 
 ### Slide 21: The smallest thing
-"Let's start small. A Pod is one or more containers living together on one machine."
+"A Pod is the smallest thing Kubernetes runs. It is one or more containers on one machine."
 
 ### Slide 22: What a Pod is
-"Same machine, same IP, same life. Containers in a Pod just talk over localhost. Delete it, it's gone for good. That's why nobody really makes Pods by hand. But we start here so you get it."
+"The containers in a Pod share one machine and one IP. They talk to each other over localhost. If you delete a Pod, it is gone. That's why in real projects you don't create Pods yourself."
 
 ### Slide 23: When a Pod isn't Running
-"When something's wrong: check the status, then describe, then logs. Spoiler: you're about to see ImagePullBackOff, and it's on purpose."
+"If a Pod doesn't work, check in this order: status, then describe, then logs. In the exercise you will see ImagePullBackOff. The error is there on purpose."
 
 ### Slide 24: Your turn
-"Okay, your turn. cd into 01-pods and follow the README, about 35 minutes."
-→ Stuck? Ask them to share their screen.
-→ curl gives exit 7? Java is just slow to start. Give it a minute.
-"Who's got 2/2 Running and sees 'We <3 Kubernetes'?"
-14:10: break, 10 min
+"Now it's your turn. Go to 01-pods and follow the README. You have about 35 minutes."
+→ If someone is stuck, ask them to share their screen.
+→ curl gives exit 7? Java is still starting. Wait one minute.
+"Who has 2/2 Running and sees 'We <3 Kubernetes'?"
+14:10: short break, 10 min
 
 ---
 
 ## Module 2 · Deployments (14:20)
 
 ### Slide 25: Say it once
-"So deleted Pods are gone forever, which kind of sucks. A Deployment fixes that. It watches your Pods and replaces any that disappear."
+"A deleted Pod is gone. A Deployment solves this. It watches its Pods and creates a new one when one is missing."
 
 ### Slide 26: Who owns which Pod
-"Deployment makes a ReplicaSet, the ReplicaSet makes the Pods. The labels are how they find each other."
+"The Deployment creates a ReplicaSet. The ReplicaSet creates the Pods. They find each other by labels."
 
 ### Slide 27: Labels connect everything
-"These two label blocks have to match, otherwise it complains. Also the selector is locked once you create it. Want to change it? Delete and apply again."
-→ Optional: delete a Pod live and run kubectl get pods -w, so they see it come back.
+"These two label blocks must be the same, or you get an error. You can't change the selector later. To change it, delete and apply again."
+→ Optional: delete a Pod and run kubectl get pods -w. Show that a new Pod starts.
 
 ### Slide 28: Your turn
-"cd 02-deployments, about 35 minutes. And when you're done, leave everything running, we build on it."
-15:10: long break, 45 min. "See you at 15:55!"
+"Go to 02-deployments. You have about 35 minutes. When you are done, leave everything running. We need it later."
+15:10: long break, 45 min. "We continue at 15:55."
 
 ---
 
 ## Module 3 · Networking (15:55)
 
 ### Slide 29: Pods come and go
-"Every new Pod gets a new IP, so you can't really rely on them. A Service gives your Pods one name that never changes."
+"Every new Pod gets a new IP. So we can't use Pod IPs. A Service gives your Pods one name that does not change."
 
 ### Slide 30: Browser to backend
-"Here's the full path: browser, Traefik, frontend Service, frontend Pod, backend Service, backend Pod. We're wiring all of that up now."
+"This is the way from your browser to the backend: browser, Traefik, frontend Service, frontend Pod, backend Service, backend Pod. We build this now."
 
 ### Slide 31: Two ports
-"port is what others call, targetPort is what the container actually listens on. And if you see Endpoints: none, your labels don't match. Pretty much everyone hits that once."
+"port is the port others call. targetPort is the port of the container. If you see 'Endpoints: none', the labels don't match. This is the most common mistake."
 
 ### Slide 32: Your turn
-"cd 03-networking, about an hour. At the end you open it in your browser."
-→ 404? The namespace or path in the IngressRoute is off, or the slash at the end is missing.
-→ Totally stuck? Use port-forward.
-"Okay, everyone open your app and add a todo. Leave it running!"
-17:15: break, 10 min
+"Go to 03-networking. You have about one hour. At the end you open the app in your browser."
+→ 404? Check the namespace and path in the IngressRoute, and the slash at the end of the URL.
+→ Still stuck? Use port-forward.
+"Please open your app and add a todo. Leave it running."
+17:15: short break, 10 min
 
 ---
 
 ## Module 4 · Configuration (17:25)
 
 ### Slide 33: Same image everywhere
-"Same image everywhere, you only change the settings. Normal settings go in env vars, passwords go in Secrets."
+"We use the same image everywhere. Only the settings change. Normal settings go in environment variables. Passwords go in Secrets."
 
 ### Slide 34: Three ways
-"Three options, and pick depending on whether it's secret. Small tip: always put quotes around stuff like "on" and "true", or YAML gets clever and breaks it."
+"There are three ways. Choose by: is it secret or not? Always put quotes around values like "on" and "true". Without quotes, YAML reads them wrong."
 
 ### Slide 35: Three things about Secrets
-"Three things about Secrets. base64 is NOT encryption, anyone can decode it. Access rights are what actually protect it. And env vars only load at startup, so if you change the Secret, you have to restart."
+"Three things about Secrets. First: base64 is not encryption. Anyone can decode it. Second: access rights protect the Secret. Third: environment variables are read only at start. If you change the Secret, restart the Pod."
 
 ### Slide 36: Secret as env
-"The Pod just points at the Secret, the password never sits in your Deployment. Use echo -n so you don't sneak in a newline. And if your browser remembers the old login, just use a private window."
+"The Pod only points to the Secret. The password is not in the Deployment. Use echo -n so you don't add a newline. If the browser remembers the old login, use a private window."
 
 ### Slide 37: Your turn
-"cd 04-configuration, about 45 minutes."
-"So why did we need step 5?" → Because env is only read at start.
+"Go to 04-configuration. You have about 45 minutes."
+"Why do we need step 5?" → Because environment variables are read only at start.
 
 ---
 
 ## Wrap-up day 1 (18:30)
 
 ### Slide 38: What you built
-"Look at that, five objects and you've got an app in your browser. What was the hardest part?"
+"Today you used five objects, and the app runs in your browser. What was the hardest part?"
 
 ### Slide 39: Tomorrow
-"Tomorrow: a real database with a disk, StatefulSets, health checks and jobs."
+"Tomorrow we add a database with a disk, StatefulSets, health checks and jobs."
 
 ### Slide 40: Leave your app running
-"Don't delete anything, we pick up right here tomorrow at 12. Any questions?"
+"Please don't delete anything. We continue from here tomorrow at 12:00. Any questions?"
 
 ---
 
 # DAY 2 · Friday
 
 ### Before 12:00 on Friday
-- The cluster stays up overnight, so it's the same URL and the same kubeconfigs.
+- The cluster stays on overnight, so the URL and kubeconfigs are the same.
 
 ### Slide 41: Title (12:00)
-"Morning, welcome back! Today the app learns to remember things and Kubernetes starts watching it."
+"Good morning, welcome back. Today the app keeps its data, and Kubernetes checks if the app is healthy."
 
 ### Slide 42: Where we stopped
-"Quick warm-up, I'll ask and you shout." → Ask the 4 questions before showing the answers.
+"A short recap. I ask, you answer."
+→ Ask the 4 questions before you show the answers.
 
 ### Slide 43: Agenda · Slide 44: Times
-"Modules 5 to 8 today, long break around quarter to 3."
+"Today we do modules 5 to 8. The long break is at 14:45."
 
 ### Slide 45: Is your app still running?
-"Everyone open your app real quick and type 'ok' in the chat."
-→ Broken? Apply the Services and IngressRoute from 03-networking again.
+"Please open your app and write 'ok' in the chat."
+→ Not working? Apply the Services and IngressRoute from 03-networking again.
 
 ---
 
 ## Module 5 · Persistence (12:20)
 
 ### Slide 46: Containers forget
-"Containers have zero memory. New container, empty files. If you want to keep data, it has to go on a disk."
+"When a container is replaced, its files are gone. If you want to keep data, you need a disk."
 
 ### Slide 47: Where the data lives
-"The PVC is you saying 'I need a 1 gig disk'. AWS creates a real disk for that, and the Pod mounts it into a folder."
+"With a PVC you ask for a disk, for example 1 GB. AWS creates the disk. The Pod uses it as a folder."
 
 ### Slide 48: What survives what
-"We do this step by step. First the todos are in memory, gone on restart. Then Postgres without a disk, also gone when the DB restarts. Then with a disk, finally they survive."
-"Heads up: without a disk, the new database is totally empty, even the tables. So you'll get a 500 error. That's expected, just restart the backend."
+"We go step by step. First, the todos are in memory. A restart deletes them. Then PostgreSQL without a disk. A database restart deletes them. Then PostgreSQL with a disk. Now the todos stay."
+"Important: without a disk, the new database is empty. Even the tables are gone, so you get a 500 error. This is expected. Restart the backend to fix it."
 
 ### Slide 49: Mounting the PVC
-"volumeMounts goes in the container, volumes goes in the Pod, and the names have to match. subPath is there because a new disk comes with a lost+found folder and Postgres hates that. A PVC stuck in Pending is fine, it waits until a Pod uses it."
+"volumeMounts is in the container. volumes is in the Pod. The names must be the same. We use subPath because a new disk has a lost+found folder, and PostgreSQL needs an empty folder. A PVC in Pending is normal until a Pod uses it."
 
 ### Slide 50: Your turn
-"cd 05-persistence, about 55 minutes."
-→ 500 after a DB restart without a disk is expected, the README explains it.
-13:35: break, 10 min
+"Go to 05-persistence. You have about 55 minutes."
+→ A 500 error after a database restart without a disk is expected. The README explains it.
+13:35: short break, 10 min
 
 ---
 
 ## Module 6 · StatefulSets (13:45)
 
 ### Slide 51: Fixed name, own disk
-"With a Deployment all Pods are the same. With a StatefulSet each one gets a fixed name, like -0 and -1, and its own disk."
+"In a Deployment all Pods are the same. In a StatefulSet each Pod has a fixed name, like -0 and -1, and its own disk."
 
 ### Slide 52: Deployment or StatefulSet
-"Rule of thumb: frontend and backend use a Deployment, databases use a StatefulSet. And if you delete it, the disks stay, so your data's safe."
+"Use a Deployment for frontend and backend. Use a StatefulSet for databases. When you delete a StatefulSet, the disks stay. Your data is safe."
 
 ### Slide 53: volumeClaimTemplates
-"No separate PVC file anymore, Kubernetes makes one per Pod for you. And careful: 2 replicas doesn't mean they copy each other. It's just two separate, empty databases."
+"You don't need a PVC file. Kubernetes creates one PVC per Pod. Important: 2 replicas does not mean the data is copied. It is two separate databases."
 
 ### Slide 54: Your turn
-"cd 06-statefulsets, about 45 minutes."
-→ The old todos from module 5 are gone because it's a new disk. That's expected.
-14:45: long break, 45 min. "Back at 15:30!"
+"Go to 06-statefulsets. You have about 45 minutes."
+→ The todos from module 5 are gone because this is a new disk. This is expected.
+14:45: long break, 45 min. "We continue at 15:30."
 
 ---
 
 ## Module 7 · Probes (15:30)
 
 ### Slide 55: Running doesn't mean working
-"Just because it says Running doesn't mean it actually works. Probes are how Kubernetes checks."
+"Running does not mean the app works. Probes are health checks."
 
 ### Slide 56: Three questions
-"Three questions. Startup: are you done booting? Readiness: can you take traffic? If not, no traffic, but no restart either. Liveness: are you stuck? If yes, you get restarted."
+"There are three probes. Startup: has the app started? Readiness: can it get traffic? If not, Kubernetes sends no traffic, but doesn't restart it. Liveness: is the app stuck? If yes, Kubernetes restarts it."
 
 ### Slide 57: Liveness checks only itself
-"Classic mistake: putting the database check in liveness. DB goes down, every backend restarts, again and again. Readiness can check the DB, liveness only checks itself."
+"Don't check the database in the liveness probe. If the database is down, all backends restart again and again. The readiness probe can check the database. The liveness probe checks only the app itself."
 
 ### Slide 58: Backend probes
-"Java takes its time to start, so the startupProbe gives it up to two and a half minutes. In the exercise you'll break it on purpose with port 9999, which is the fun part."
+"Java starts slowly. The startupProbe gives it up to 150 seconds. In the exercise you break the probes on purpose with port 9999."
 
 ### Slide 59: Your turn
-"cd 07-probes, about 55 minutes."
+"Go to 07-probes. You have about 55 minutes."
 "Did everyone see READY 0/1 and RESTARTS going up?"
-16:45: break, 10 min
+16:45: short break, 10 min
 
 ---
 
 ## Module 8 · Jobs & CronJobs (16:55)
 
 ### Slide 60: Run, then stop
-"Not everything runs forever. Backups, reports, cleanups: they run and finish. A Job runs once, a CronJob runs on a schedule."
+"Some work runs and then stops, like backups or reports. A Job runs once. A CronJob runs on a schedule."
 
 ### Slide 61: Schedule
-"Same cron syntax you might know from Linux." → Read 2–3 examples. "Forbid just means: if the last one isn't done yet, skip this one."
+"The schedule uses the cron format, like on Linux."
+→ Read 2 or 3 examples.
+"Forbid means: if the last run is not finished, skip the next one."
 
 ### Slide 62: Your turn
-"Last one! cd 08-jobs, about 40 minutes."
-→ hello-now already gone? That's the TTL, it's fine.
+"This is the last module. Go to 08-jobs. You have about 40 minutes."
+→ hello-now already gone? That's because of ttlSecondsAfterFinished. It's OK.
 
 ---
 
 ## Wrap-up (17:50)
 
 ### Slide 63: You made it
-"And that's it, you made it! From one broken Pod to a full app. Seriously, nice work."
+"That's it. You started with one broken Pod and now you have a full app. Good work."
 
 ### Slide 64: What you built
-"Everything on this slide, you wrote or finished yourself."
+"You wrote or finished the YAML for everything on this slide."
 
 ### Slide 65: Where to go next
-"Where to go next: Helm to package all this up, autoscaling for when traffic goes up, and GitOps if you want Git to run your cluster."
+"What to learn next: Helm to package your YAML files, autoscaling for more load, and GitOps to manage the cluster from Git."
 
 ### Slide 66: Clean up
-"Let's clean up. Run the cleanup at the end of the 08-jobs README, delete your PVCs, and check that kubectl get all,pvc comes back empty."
+"Now we clean up. Run the cleanup commands at the end of the 08-jobs README. Delete your PVCs. Then check that kubectl get all,pvc shows nothing."
 
 ### Slide 67: Thank you
-"Thanks everyone! Honest feedback please: what was good, what was too fast, what was missing? The repo stays online, so you can redo everything."
+"Thank you all. Please give me feedback: what was good, what was too fast, what was missing? The repo stays online, so you can do everything again."
 
 ### Slide 68: Closing
 → Stop sharing. Then tell me to delete the cluster.
