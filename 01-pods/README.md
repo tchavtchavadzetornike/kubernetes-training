@@ -110,6 +110,9 @@ Open [`todo-app-pod.yaml`](todo-app-pod.yaml) and read it. Every field is commen
 
     > Tip: `kubectl logs -f ...` *follows* the log live. Stop with `Ctrl+C`.
 
+    > ⚠️ `2/2 Running` only means the containers **started**. Java needs another 20–60 seconds until `Started ...` appears.
+    > Wait for that line before Step 2, otherwise `curl` fails with `Connection refused` (exit code 7). Module 7 fixes this properly with probes.
+
 ### Step 2: Look inside a container
 
 1. Open a shell **in the frontend container**:
