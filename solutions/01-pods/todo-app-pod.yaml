@@ -1,25 +1,70 @@
-# A Pod is the smallest deployable unit in Kubernetes.
-# This Pod runs TWO containers side by side. They share the same network,
-# so they can reach each other via "localhost".
+# apiVersion: which version of the Kubernetes API this object belongs to.
+#   v1 = the "core" API. Used for the basic objects: Pod, Service, Secret, ConfigMap.
+#   Other objects have a group in front: apps/v1 (Deployment, StatefulSet),
+#   batch/v1 (Job, CronJob), traefik.io/v1alpha1 (IngressRoute from Traefik).
+#   You can't choose it freely. Each kind has its own apiVersion.
+#   Not sure? Run: kubectl explain pod   (the VERSION line at the top shows it)
 apiVersion: v1
+
+# kind: what type of object you create.
+#   Examples: Pod, Deployment, Service, Secret, ConfigMap, Job, CronJob, StatefulSet.
+#   It starts with a capital letter. kind and apiVersion must fit together.
+#   See all kinds on the cluster: kubectl api-resources
 kind: Pod
+
+# metadata: WHO the object is: its name and labels. Not what it does.
 metadata:
+  # name: you choose it. Rules: lowercase letters, numbers and "-", no spaces.
+  #   It must be unique for Pods in your namespace.
+  #   You use it in commands: kubectl logs todo-app, kubectl delete pod todo-app
+  #   Nothing else depends on this name, so "my-pod" would work too.
   name: todo-app
+
+  # labels: tags in the form  key: value. You choose them too.
+  #   Here they are only for filtering: kubectl get pods -l app.kubernetes.io/name=todo-app
+  #   From module 2 on they are important: Deployments and Services find their Pods by labels.
+  #   "app.kubernetes.io/name" is a common naming standard. "app: todo" would also work.
   labels:
     app.kubernetes.io/name: todo-app
+
+# spec: WHAT you want. Every kind has its own fields here.
+#   For a Pod: which containers to run.
 spec:
+  # containers: a list. Each "-" starts one container.
+  #   All containers of one Pod run on the same machine and share one IP address,
+  #   so they reach each other via localhost.
   containers:
+    # name: you choose it. Must be unique inside this Pod.
+    #   You need it when a Pod has more than one container:
+    #   kubectl logs todo-app -c frontend
     - name: frontend
+
+      # image: which container image to run. Format:  <user>/<repository>:<tag>
+      #   No registry in front = Docker Hub (hub.docker.com).
+      #   The tag after ":" is the version. Without a tag you get ":latest",
+      #   so you never know which version you run. Always write the tag.
+      #   Image or tag doesn't exist? The Pod shows ImagePullBackOff.
       image: ikirakosyan/demo_frontend:0.8.0
+
+      # ports: the port the app listens on INSIDE the container.
+      #   The app decides this number (this frontend uses 9080). Changing it here
+      #   doesn't change the app. It is mostly information for people and tools.
       ports:
         - containerPort: 9080
+
+    # The second container: the Java backend. Same fields as above.
     - name: backend
       image: ikirakosyan/demo_backend:0.3.0  # FIX: 1.0.0 does not exist on Docker Hub
       ports:
+        # The backend listens on 8080. Two containers in one Pod share one IP,
+        # so they can't both use the same port.
         - containerPort: 8080
-  # The frontend sends API calls to the host "todo-app-backend".
-  # This entry makes that name point to the Pod itself (127.0.0.1).
+
+  # hostAliases: adds names to the file /etc/hosts in every container of this Pod.
+  #   The frontend sends API calls to the name "todo-app-backend".
+  #   Here we say: this name = 127.0.0.1 = the Pod itself (localhost).
+  #   In module 3 a Service gives us this name, and you delete this part.
   hostAliases:
-    - ip: "127.0.0.1"
+    - ip: "127.0.0.1"          # in quotes, so YAML reads it as text
       hostnames:
         - "todo-app-backend"
