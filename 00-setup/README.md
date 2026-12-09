@@ -25,21 +25,25 @@ Skip this if `kubectl version --client` already works.
 
 ### 2. Use the kubeconfig from the trainer
 
-Save the file you received (e.g. `my-name.kubeconfig`) and point `kubectl` to it:
+You get your own file from the trainer, named after you, for example `john-smith.kubeconfig`.
+Save it in your Downloads folder and point `kubectl` to it.
+Replace `<your-name>` below with the name of **your** file:
 
 **macOS / Linux / Git Bash**
 
 ```bash
-export KUBECONFIG=~/Downloads/my-name.kubeconfig
+export KUBECONFIG=~/Downloads/<your-name>.kubeconfig
 ```
 
 **Windows PowerShell**
 
 ```powershell
-$env:KUBECONFIG="$HOME\Downloads\my-name.kubeconfig"
+$env:KUBECONFIG="$HOME\Downloads\<your-name>.kubeconfig"
 ```
 
 > ⚠️ This only applies to the current terminal window. If you open a new terminal, run it again.
+
+> ❗ `connection to the server localhost:8080 was refused`? kubectl can't find your file. Check the path and file name: `ls ~/Downloads/*.kubeconfig`
 
 ### 3. Check the connection
 
