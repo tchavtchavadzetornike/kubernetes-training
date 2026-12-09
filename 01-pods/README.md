@@ -64,6 +64,90 @@ Open [`todo-app-pod.yaml`](todo-app-pod.yaml) and read it. Every field is commen
 
     Scroll down to the **`Events:`** section at the bottom. That is where Kubernetes explains what went wrong.
 
+    <details>
+    <summary>📖 What does each line of <code>kubectl describe</code> mean? (click to open)</summary>
+
+    The output has 4 parts. Read it from top to bottom, but **look at Events first** when something is wrong.
+
+    **Part 1: the Pod itself**
+
+    ```text
+    Name:             todo-app                  # metadata.name from your YAML
+    Namespace:        <your-name>               # where the Pod lives. Comes from your kubeconfig
+    Priority:         0                         # who gets kicked out first when a node is full. 0 = normal
+    Service Account:  default                   # the identity the Pod uses to talk to the API. Every namespace has "default"
+    Node:             ip-10-60-...internal/10.60.134.255  # the machine (node) the scheduler picked, and its IP
+    Start Time:       Thu, 10 Dec 2026 ...      # when the Pod was created on the node
+    Labels:           app.kubernetes.io/name=todo-app       # your labels from the YAML
+                      topology.kubernetes.io/zone=...       # added by AWS: which data center (zone)
+    Annotations:      kubernetes.io/limit-ranger: ...       # notes added by the cluster. Here: default CPU/memory was added
+    Status:           Pending                   # Pending = not all containers run yet. Running = all started
+    IP:               10.60.158.92              # the Pod's own IP. Shared by all its containers. Changes when the Pod is recreated
+    ```
+
+    **Part 2: each container** (one block per container, here `frontend` and `backend`)
+
+    ```text
+    Containers:
+      backend:                                  # container name from the YAML
+        Container ID:                           # empty = the container was never created
+        Image:          ikirakosyan/demo_backend:...   # the image you asked for
+        Image ID:                               # the exact image that was downloaded. Empty = download failed
+        Port:           8080/TCP                # containerPort from the YAML
+        Host Port:      0/TCP                   # 0 = not opened on the node. Normal
+        State:          Waiting                 # Running = OK. Waiting = not started. Terminated = stopped
+          Reason:       ImagePullBackOff        # WHY it is waiting. Same text as STATUS in kubectl get pods
+        Ready:          False                   # True = ready for traffic
+        Restart Count:  0                       # more than 0 = the container crashed and was restarted
+        Limits:
+          memory:  1Gi                          # max memory. More = killed (OOMKilled)
+        Requests:
+          cpu:        50m                       # reserved CPU. 50m = 0.05 CPU (1000m = 1 CPU)
+          memory:     256Mi                     # reserved memory. The scheduler uses this to pick a node
+        Environment:  <none>                    # env variables (module 4)
+        Mounts:                                 # folders from volumes. This one is added to every Pod automatically
+          /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-... (ro)
+    ```
+
+    > You didn't write `Limits` and `Requests`. The cluster added them for you (that's the `limit-ranger` annotation).
+
+    **Part 3: the Pod's health, volumes and rules**
+
+    ```text
+    Conditions:                                 # checklist. All True = everything OK
+      PodScheduled                True          # a node was found
+      Initialized                 True          # init containers done (we have none)
+      PodReadyToStartContainers   True          # network is ready
+      ContainersReady             False         # not all containers are ready  ← problem
+      Ready                       False         # so the Pod gets no traffic
+    Volumes:                                    # disks and files for the Pod
+      kube-api-access-...                       # automatic: a token so the Pod could talk to the API
+    QoS Class:        Burstable                 # who is killed first when memory is low: BestEffort, then Burstable, then Guaranteed
+    Node-Selectors:   <none>                    # rules for which node. <none> = any node
+    Tolerations:      ...not-ready... for 300s  # automatic: if the node dies, move the Pod after 5 minutes
+    ```
+
+    **Part 4: Events (the most important part)**
+
+    What happened to the Pod, oldest first. `Normal` = OK. **`Warning` = the error.**
+
+    ```text
+    Type     Reason     Age                 From               Message
+    Normal   Scheduled  3m50s               default-scheduler  Successfully assigned ... to ip-10-60-...   # node picked
+    Normal   Pulling    3m50s               kubelet            Pulling image "...demo_frontend..."      # download starts
+    Normal   Pulled     3m47s               kubelet            Successfully pulled image ...            # download OK
+    Normal   Created    3m47s               kubelet            Container created
+    Normal   Started    3m47s               kubelet            Container started                        # frontend runs
+    Warning  Failed     57s (x5 over 3m46s) kubelet            Failed to pull image "...": not found    # ← the error
+    Normal   BackOff    2s (x13 over 3m45s) kubelet            Back-off pulling image ...               # waits longer each time, then tries again
+    ```
+
+    - **Age**: how long ago. `x5 over 3m46s` = happened 5 times in the last 3 min 46 s.
+    - **From**: who wrote it. `default-scheduler` picks the node, `kubelet` runs the containers on the node.
+    - Events are deleted after about 1 hour. Then you see `Events: <none>`.
+
+    </details>
+
 4. Fix the error in `todo-app-pod.yaml`.
 
     <details>
