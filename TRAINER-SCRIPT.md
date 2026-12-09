@@ -103,8 +103,8 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ### Slide 24: Your first YAML, line by line
 "Before you start, let's read the YAML together, line by line."
-"apiVersion is the version of the Kubernetes format. For a Pod it is always v1. You don't choose it."
-"kind says what you create. Here a Pod: one or more containers."
+"apiVersion v1 is the core API. Pods, Services and Secrets use v1. A Deployment uses apps/v1. You can't choose it, each kind has its own. kubectl explain pod shows it."
+"kind is the type of object. kubectl api-resources shows all kinds."
 "The name is your choice. You use it in commands like kubectl logs todo-app. Labels are tags. Today they are only for filtering. From module 2 they are very important."
 "spec is what should run. containers is a list, each dash is one container. image is user, repository and tag. The tag is the version. If the tag doesn't exist, you get ImagePullBackOff."
 → Open todo-app-pod.yaml on screen. Every line has a comment with more details.
