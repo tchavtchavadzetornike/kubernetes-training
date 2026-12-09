@@ -1,20 +1,20 @@
-apiVersion: v1                  # API version. v1 = core (Pod, Service, Secret). Deployment uses apps/v1
-kind: Pod                       # object type. Others: Deployment, Service, Secret, Job...
-metadata:                       # who it is
-  name: todo-app                # your choice (lowercase, "-"). Used in kubectl commands
-  labels:                       # tags, your choice. Used to find Pods (module 2+)
+apiVersion: v1                  # version of the Kubernetes format. For a Pod it is always v1
+kind: Pod                       # what you create. A Pod = one or more containers
+metadata:                       # information about the Pod
+  name: todo-app                # name of the Pod. You choose it. Used in commands: kubectl logs todo-app
+  labels:                       # tags in the form key: value. You choose them. Used to find and group Pods
     app.kubernetes.io/name: todo-app
-spec:                           # what should run
-  containers:                   # list of containers. Each "-" = one container
-    - name: frontend            # your choice. Used with: kubectl logs todo-app -c frontend
-      image: ikirakosyan/demo_frontend:0.8.0   # user/repository:tag (tag = version, from Docker Hub)
-      ports:
-        - containerPort: 9080   # port the app listens on. Set by the app, not by you
-    - name: backend
+spec:                           # what runs in the Pod
+  containers:                   # the containers. Each "-" starts one container
+    - name: frontend            # name of the container. You choose it
+      image: ikirakosyan/demo_frontend:0.8.0   # image to download and run. Format: user/name:version
+      ports:                    # ports the container uses
+        - containerPort: 9080   # the frontend app listens on port 9080
+    - name: backend             # second container: the backend
       image: ikirakosyan/demo_backend:0.3.0    # FIX: 1.0.0 does not exist
       ports:
-        - containerPort: 8080   # must differ from 9080: both containers share one IP
-  hostAliases:                  # extra names, like /etc/hosts
-    - ip: "127.0.0.1"           # localhost = this Pod
+        - containerPort: 8080   # the backend app listens on port 8080
+  hostAliases:                  # extra host names for this Pod
+    - ip: "127.0.0.1"           # 127.0.0.1 = localhost = this Pod itself
       hostnames:
-        - "todo-app-backend"    # name the frontend calls. Module 3: a Service replaces this
+        - "todo-app-backend"    # the frontend calls the backend by this name. It points to this Pod
