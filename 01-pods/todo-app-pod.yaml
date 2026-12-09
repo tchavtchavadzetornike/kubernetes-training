@@ -15,6 +15,6 @@ spec:                           # what should run
       ports:
         - containerPort: 8080   # must differ from 9080: both containers share one IP
   hostAliases:                  # the frontend calls the backend by the name "todo-app-backend". Without this name, the frontend does not start
-    - ip: "127.0.0.1"           # = this Pod. The backend is in this Pod, on port 8080, so the call reaches the backend
+    - ip: "127.0.0.1"           # = this Pod. Only so the name exists. Real calls to the backend work from module 3
       hostnames:
         - "todo-app-backend"    # the name the frontend uses. In module 3 a Service gives this name, and you delete this block
