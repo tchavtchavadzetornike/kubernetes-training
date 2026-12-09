@@ -65,7 +65,7 @@ export KUBECONFIG=$PWD/../kubeconfigs/admin.kubeconfig
 kubectl get nodes                       # all Ready
 kubectl get storageclass                # gp3 (default)
 kubectl -n traefik get svc traefik      # EXTERNAL-IP = training_host
-KUBECONFIG=../kubeconfigs/john-smith.kubeconfig kubectl get pods   # "No resources found in john-smith namespace."
+KUBECONFIG=../kubeconfigs/<name>.kubeconfig kubectl get pods   # "No resources found in john-smith namespace."
 ```
 
 ## What each participant gets

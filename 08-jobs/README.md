@@ -86,7 +86,7 @@ Schedules use the classic **cron syntax**. Use [crontab.guru](https://crontab.gu
 
     ```bash
     kubectl create job hello-now --from=cronjob/hello-cronjob
-    kubectl logs job/hello-now
+    kubectl logs -f job/hello-now
     ```
 
 ### Step 3: Keep the history short
@@ -144,7 +144,7 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
 
 ```bash
 kubectl delete -f cronjob.yaml
-kubectl delete -f job.yaml
+kubectl delete -f job.yaml --ignore-not-found   # may already be gone: ttlSecondsAfterFinished
 kubectl delete job hello-now --ignore-not-found
 ```
 

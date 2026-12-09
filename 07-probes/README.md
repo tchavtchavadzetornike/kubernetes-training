@@ -203,10 +203,10 @@ PostgreSQL has a tool, `pg_isready`, that exits with `0` when the database accep
 
     ```bash
     kubectl get pods
-    kubectl get endpoints todo-app-backend
+    kubectl describe service todo-app-backend | grep Endpoints
     ```
 
-    ✅ **Expected result:** the backend becomes `0/1` (not ready, because `/api/task` fails) but is **not restarted** (`/api/info` still works). The backend Service has **no endpoints**.
+    ✅ **Expected result:** the backend becomes `0/1` (not ready, because `/api/task` fails) but is **not restarted** (`/api/info` still works). The backend Service has **no endpoints** (`Endpoints:` is empty).
 
 3. Start the database again and watch everything recover by itself:
 

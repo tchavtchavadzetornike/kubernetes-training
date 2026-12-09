@@ -39,6 +39,9 @@ We'll move step by step:
 
 ### Step 1: Prove that data is lost
 
+> Lost your setup from day 1? Re-create the Services and your IngressRoute first:
+> `kubectl apply -f ../03-networking/todo-app-backend-service.yaml -f ../03-networking/todo-app-frontend-service.yaml -f ../03-networking/todo-app-ingress.yaml` (with the placeholders filled in, or ask the trainer).
+
 1. Make sure the app runs (this switches the module 4 login **off** again, to make testing easier):
 
     ```bash
@@ -104,10 +107,10 @@ We'll move step by step:
     ```bash
     kubectl apply -f todo-app-deployment.yaml
     kubectl rollout status deployment todo-app-backend
-    kubectl logs deploy/todo-app-backend | grep -i -E "liquibase|postgres|started"
+    kubectl logs -f deploy/todo-app-backend
     ```
 
-    ✅ **Expected result:** log lines showing that Liquibase created the tables in PostgreSQL, and `Started ...`.
+    ✅ **Expected result:** after 20–60 seconds, `HikariPool-1 - Start completed`, SQL lines like `CREATE TABLE public.task` (Liquibase creates the tables in PostgreSQL), and finally `Started DemoBackendApplication`. Stop following with `Ctrl+C`.
 
 ### Step 3: Test: what survives now?
 
@@ -127,11 +130,15 @@ We'll move step by step:
     kubectl rollout status deployment todo-app-database
     ```
 
-    ✅ **Expected result:** todos are **gone** again (or the app shows an error, see the box below). The database stored its files *inside its own container*.
+    ✅ **Expected result:** the app shows an **error** (`500` / todos don't load). The database stored its files *inside its own container*, so the new database Pod is completely **empty**: not only the todos, even the **tables** are gone.
 
-> 💡 **App shows an error or doesn't load todos after a DB restart?**
-> The backend still holds connections to the old database Pod. Restart it:
-> `kubectl rollout restart deployment todo-app-backend`
+4. The backend creates its tables only **when it starts** (with Liquibase). So restart it:
+
+    ```bash
+    kubectl rollout restart deployment todo-app-backend
+    ```
+
+    ✅ **Expected result:** the app works again, with an **empty** todo list.
 
 ### Step 4: Create a PersistentVolumeClaim
 

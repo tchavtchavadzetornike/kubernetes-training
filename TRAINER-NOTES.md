@@ -25,7 +25,7 @@
 
 ---
 
-## 🗓️ Suggested agenda (≈ 4.5 h incl. breaks)
+## 🗓️ Suggested agenda (single-day variant, ≈ 4.5 h). The 2-day schedule (Thu/Fri 12:00–19:00) is in the slides
 
 | Time | Block |
 |---|---|
@@ -72,7 +72,8 @@
 ### Module 5: Persistence
 - Database Secret now uses `stringData` (readable), and `strategy: Recreate` on the DB Deployment (avoids two Postgres on one RWO volume).
 - Service is called `todo-app-database`, matching the JDBC URL `jdbc:postgresql://todo-app-database:5432/kubernetestraining`.
-- After a DB restart, the backend sometimes keeps broken connections → `rollout restart deployment todo-app-backend`.
+- Step 3 (DB restart **without** volume): the app returns `500` (`SQLGrammarException`). Not dead connections: the new DB is empty and the **tables** are gone. Liquibase only creates them at backend start → `rollout restart deployment todo-app-backend`. With the PVC (step 6) the backend reconnects by itself (tested).
+- Without probes, `rollout status` returns before Java is up (~20–60 s). Fast participants get `curl: (7)` in modules 1–3: tell them to wait for `Started` in the logs.
 - Upgraded `postgres:11.2` → `postgres:16`. ⚠️ Don't use `postgres:18+`: its data directory moved to `/var/lib/postgresql/18/docker`, so the mount path would need to change.
 - **Answers:** 2) Avoid two Postgres processes on the same data directory / RWO multi-attach.
 

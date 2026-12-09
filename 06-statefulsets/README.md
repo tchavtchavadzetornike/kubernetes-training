@@ -103,7 +103,8 @@ The Secret and the Service `todo-app-database` from module 5 **stay**. We reuse 
 
     Note the names: Pod `<statefulset>-0`, PVC `<template-name>-<pod-name>`.
 
-3. The backend still talks to the Service `todo-app-database`, which now points to the StatefulSet Pod (same labels!). Restart the backend so it connects to the new database, then add a few todos in the browser:
+3. The backend still talks to the Service `todo-app-database`, which now points to the StatefulSet Pod (same labels!). Restart the backend so it connects to the new database and creates its tables there, then add a few todos in the browser.
+   The StatefulSet got a **new, empty** PVC, so your todos from module 5 are gone. That's expected:
 
     ```bash
     kubectl rollout restart deployment todo-app-backend
@@ -127,7 +128,7 @@ The Secret and the Service `todo-app-database` from module 5 **stay**. We reuse 
     ✅ **Expected result:** **two** PVCs: `data-todo-app-database-0` and `data-todo-app-database-1`.
 
     > ⚠️ This does **not** give you a replicated database! These are two **independent** PostgreSQL servers with separate data.
-    > The Service load-balances between them, so your todos would seem to randomly appear and disappear.
+    > The backend keeps its already open connections (to Pod `-0`), so you may not notice anything right away. But every **new** connection can land on either Pod, so todos would randomly appear and disappear.
     > Real database replication needs extra tools, e.g. a Kubernetes *operator* like CloudNativePG.
 
 3. Scale back to 1:

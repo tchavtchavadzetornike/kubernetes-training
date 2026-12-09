@@ -26,6 +26,7 @@ kubectl logs <POD> [--previous]   # 3. What did the app itself say?
 
 | Symptom | Check |
 |---|---|
+| `Connection refused` / curl exit code `7` right after a (re)start | The backend (Java) needs 20–60 s to start. Wait for `Started ...` in `kubectl logs -f` |
 | `curl: Could not resolve host` | Is the Service name right? Same namespace? `kubectl get svc` |
 | `Connection refused` / timeout via a Service | `kubectl describe svc <SVC>` → **Endpoints empty?** → `selector` doesn't match the Pod labels (`kubectl get pods --show-labels`). Or `targetPort` ≠ `containerPort` |
 | Browser: `404 page not found` (plain text) | Traefik found no matching route → check `PathPrefix` and `kubectl get ingressroute` |
@@ -48,6 +49,6 @@ kubectl logs <POD> [--previous]   # 3. What did the app itself say?
 | `error converting YAML to JSON: yaml: line X` | Indentation error or a **tab** near line X |
 | `unknown field "..."` | Typo in a field name, or the field is at the wrong indentation level |
 | `field is immutable` (selector) | You changed `spec.selector` of an existing Deployment → `kubectl delete -f` first, then `apply` |
-| `cannot unmarshal bool into ... string` | Quote the value: `"on"`, `"true"`, `"8080"` |
+| `cannot unmarshal bool into ... string` or `...unrecognized type: string` | An env `value:` is not a string. Quote it: `"on"`, `"true"`, `"8080"` |
 | `the server doesn't have a resource type "ingressroute"` | Traefik CRDs aren't installed on this cluster → ask the trainer |
 | `Forbidden` / `Unauthorized` | Wrong namespace or wrong kubeconfig → see [Module 0](00-setup/README.md) |
