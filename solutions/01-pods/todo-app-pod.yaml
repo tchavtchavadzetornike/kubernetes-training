@@ -2,7 +2,7 @@ apiVersion: v1                  # version of the Kubernetes format. For a Pod it
 kind: Pod                       # object type. Others: Deployment, Service, Secret, Job...
 metadata:                       # who it is
   name: todo-app                # your choice (lowercase, "-"). Used in kubectl commands
-  labels:                       # tags, your choice. Used to find Pods (module 2+)
+  labels:                       # tags (key: value). Kubernetes resources connect to each other through labels
     app.kubernetes.io/name: todo-app
 spec:                           # what should run
   containers:                   # list of containers. Each "-" = one container
