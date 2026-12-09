@@ -14,7 +14,7 @@ spec:                           # what should run
       image: ikirakosyan/demo_backend:1.0.0
       ports:
         - containerPort: 8080   # must differ from 9080: both containers share one IP
-  hostAliases:                  # extra names, like /etc/hosts
+  hostAliases:                  # needed: the frontend only starts if the name todo-app-backend exists. This creates it
     - ip: "127.0.0.1"           # localhost = this Pod
       hostnames:
         - "todo-app-backend"    # name the frontend calls. Module 3: a Service replaces this
