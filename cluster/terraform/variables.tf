@@ -22,7 +22,7 @@ variable "kubernetes_version" {
 variable "node_instance_type" {
   description = "amd64 only - the training images (ikirakosyan/demo_*) have no arm64 build"
   type        = string
-  default     = "t3.xlarge" # 4 vCPU / 16 GiB, ~6 students per node
+  default     = "t3.large" # 2 vCPU / 8 GiB, ~4 students per node
 }
 
 variable "students" {

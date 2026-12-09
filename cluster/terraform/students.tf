@@ -39,7 +39,7 @@ resource "kubernetes_limit_range_v1" "student" {
   spec {
     limit {
       type            = "Container"
-      default_request = { cpu = "100m", memory = "256Mi" }
+      default_request = { cpu = "50m", memory = "256Mi" }
       default         = { memory = "1Gi" }
     }
   }

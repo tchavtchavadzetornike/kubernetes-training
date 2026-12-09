@@ -6,14 +6,14 @@ Nothing of company is shared or changed. Everything is managed by Terraform in [
 ```
  students' kubectl ──HTTPS 443 (token per namespace)──▶ EKS API (kube-training)
  students' browser ──HTTP 80──▶ NLB ──▶ Traefik ──▶ IngressRoute /<namespace> ──▶ todo-app
-                                         private subnets: N × t3.xlarge (amd64) · EBS gp3 for PVCs
+                                         private subnets: N × t3.large (amd64) · EBS gp3 for PVCs
 ```
 
 | File | Contents |
 |---|---|
 | `network.tf` | VPC, 2 public + 2 private subnets, NAT gateway |
 | `iam.tf` | Roles for cluster, nodes, EBS CSI (no IAM users, no keys) |
-| `eks.tf` | EKS cluster, managed node group (≈ 6 students per node, min 2), add-ons |
+| `eks.tf` | EKS cluster, managed node group (≈ 4 students per node, min 2), add-ons |
 | `platform.tf` | Default StorageClass `gp3`, Traefik (Helm) behind an NLB, Traefik RBAC role |
 | `students.tf` | Per student: namespace, quota, limit range, ServiceAccount + token, RBAC, kubeconfig file |
 | `terraform.tfvars` | The participant list (git-ignored; see `terraform.tfvars.example`) |
@@ -31,9 +31,9 @@ Nothing of company is shared or changed. Everything is managed by Terraform in [
 | Item | per hour |
 |---|---|
 | EKS control plane | $0.10 |
-| t3.xlarge on-demand × 2 (7 participants) | $0.38 |
+| t3.large on-demand × 2 (7 participants) | $0.19 |
 | NAT gateway + NLB + public IPs | ≈ $0.08 |
-| **Total** | **≈ $0.56/h ≈ $13.50/day** |
+| **Total** | **≈ $0.37/h ≈ $9/day** |
 
 ➡️ **Destroy it right after the training.**
 
@@ -75,7 +75,7 @@ KUBECONFIG=../kubeconfigs/<name>.kubeconfig kubectl get pods   # "No resources f
 | Namespace | = their name, already set as default in the kubeconfig |
 | Rights | built-in `admin` role in their namespace + Traefik `IngressRoute`/`Middleware`. **No** access to other namespaces or nodes |
 | ResourceQuota | 25 Pods, 3 CPU / 5 Gi requests, 12 Gi memory limits, 4 PVCs / 8 Gi, no LoadBalancer/NodePort Services |
-| LimitRange | default 100m CPU / 256 Mi request, 1 Gi memory limit per container |
+| LimitRange | default 50m CPU / 256 Mi request, 1 Gi memory limit per container |
 
 ## Destroy (≈ 15 min)
 

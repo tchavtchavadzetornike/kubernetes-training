@@ -1,6 +1,6 @@
 locals {
-  # ~6 students per t3.xlarge (pods + memory headroom), at least 2 nodes
-  node_count = max(2, ceil(length(var.students) / 6))
+  # ~4 students per t3.large (pods + memory headroom), at least 2 nodes
+  node_count = max(2, ceil(length(var.students) / 4))
 }
 
 resource "aws_eks_cluster" "this" {
