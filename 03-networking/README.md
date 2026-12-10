@@ -69,6 +69,110 @@ So before the request reaches your Service, the Middleware removes `/<your-names
 - `kubectl port-forward` works only on your own laptop, and only while the command runs. Good for testing, not for users.
 - A Service of type `LoadBalancer` gets its own public address from AWS. That's one paid load balancer per Service. An Ingress shares one address for everything.
 
+### How a request travels: from the browser to the container
+
+```text
+Browser
+  -> Traefik (Ingress controller)   reads your IngressRoute: "which Service?"
+  -> Service                        reads its selector: "which Pods?" (by labels)
+  -> one of the Pods                the Service picks one, so the load is shared
+  -> the container                  targetPort of the Service = containerPort
+```
+
+Each part decides one thing:
+
+| Part | Decides | Configured in |
+|---|---|---|
+| IngressRoute | Which **Service** gets the request (by host name and path) | `match:` and `services:` |
+| Service | Which **Pods** get it (by labels) | `selector:` |
+| Service | Which **port** in the container | `targetPort:` |
+| Deployment | **How many** Pods there are to share the load | `replicas:` |
+
+> The Ingress never talks to a container directly. It always goes through a Service.
+
+### What else can an Ingress do?
+
+In this training we only use the first row. The rest is good to know: you will see it in real projects.
+
+| What | Example | Where |
+|---|---|---|
+| **Route by path** | `/anna` -> anna's app | `match: PathPrefix(...)` (we use this) |
+| **Route by host name** | `shop.example.com` -> shop, `blog.example.com` -> blog | `match: Host(...)` |
+| **Split one app by path** | `/api` -> backend Service, everything else -> frontend Service | two routes |
+| **HTTPS** | The Ingress holds the certificate. The Pods stay plain HTTP | `tls:` |
+| **Change the URL** | Remove `/anna` from the start | Middleware `stripPrefix` (we use this) |
+| **Redirect** | `http://` -> `https://` | Middleware `redirectScheme` |
+| **Login** | Ask for a user name and password before the app | Middleware `basicAuth` |
+| **Limit traffic** | Max 100 requests per second | Middleware `rateLimit` |
+| **Allow only some IPs** | Only the office network | Middleware `ipAllowList` |
+| **Share traffic between versions** | 90% to v1, 10% to v2 (test a new version on a few users) | `weight:` on the Services |
+| **Sticky sessions** | The same user always lands on the same Pod | `sticky:` on the Service |
+
+<details>
+<summary>📄 Examples (only to read, don't apply)</summary>
+
+Route by host name, and split `/api` to the backend:
+
+```yaml
+routes:
+  - kind: Rule
+    match: Host(`todo.example.com`) && PathPrefix(`/api`)   # host AND path must match
+    services:
+      - name: todo-app-backend
+        port: 80
+  - kind: Rule
+    match: Host(`todo.example.com`)                         # everything else on this host
+    services:
+      - name: todo-app-frontend
+        port: 80
+```
+
+HTTPS (the certificate is stored in a Secret, module 4):
+
+```yaml
+spec:
+  routes: [...]
+  tls:
+    secretName: todo-example-com-cert
+```
+
+90% of users to the old version, 10% to the new one:
+
+```yaml
+services:
+  - name: todo-app-frontend-v1
+    port: 80
+    weight: 90
+  - name: todo-app-frontend-v2
+    port: 80
+    weight: 10
+```
+
+Two Middlewares: redirect to HTTPS, and max 100 requests per second:
+
+```yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: to-https
+spec:
+  redirectScheme:
+    scheme: https
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: max-100
+spec:
+  rateLimit:
+    average: 100   # requests per second, on average
+    burst: 50      # short peaks allowed above that
+```
+
+You use a Middleware by adding its name under `middlewares:` in the route, like `todo-app-strip-prefix` in this module.
+
+</details>
+
 ## 🛠️ Steps
 
 > `cd 03-networking`
