@@ -20,7 +20,7 @@ spec:                           # what the Deployment should do
           ports:
             - containerPort: 9080   # the frontend app listens on port 9080
       hostAliases:              # the frontend only starts if the name "todo-app-backend" exists. This creates it
-        - ip: "127.0.0.1"       # = this Pod. Only so the name exists. Real calls to the backend work from module 3
+        - ip: "127.0.0.1"       # 127.0.0.1 = the frontend Pod itself. The backend is NOT here, so calls to the backend fail. This only makes the frontend start. Module 3 fixes it with a Service
           hostnames:
             - "todo-app-backend"
 ---                             # "---" starts the next object in the same file
