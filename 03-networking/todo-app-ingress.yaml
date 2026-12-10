@@ -1,4 +1,4 @@
-# TODO: replace every <YOUR_NAMESPACE> (3x) and the two <...FRONTEND...> placeholders.
+# TODO: replace every <YOUR_NAMESPACE> (2x) and the two <...FRONTEND...> placeholders.
 # Your app will then be at:  http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
 apiVersion: traefik.io/v1alpha1 # IngressRoute comes from Traefik (not from Kubernetes itself), so it has Traefik's own version
 kind: IngressRoute              # brings traffic from OUTSIDE (your browser) to a Service
