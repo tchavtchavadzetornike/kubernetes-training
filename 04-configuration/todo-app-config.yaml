@@ -1,0 +1,9 @@
+apiVersion: v1                  # for a ConfigMap always v1
+kind: ConfigMap                 # stores settings. Plain text, everyone with access can read them
+metadata:
+  name: todo-app-config         # name of the ConfigMap. The Deployment loads it with envFrom
+data:                           # every key here becomes an environment variable in the container
+  TODO_APP_AUTH: "on"           # in quotes! "on" = the app asks for a login
+  TODO_APP_SECURITY_ENABLED: "on"   # "on" = the app writes in its log that security is on
+  TODO_APP_AUTH_USERNAME: "admin"   # login user
+  TODO_APP_AUTH_PASSWORD: "password123"   # login password. Only for this demo: real passwords belong in a Secret

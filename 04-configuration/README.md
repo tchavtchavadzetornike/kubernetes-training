@@ -219,6 +219,38 @@ kubectl get svc,ingressroute
 
     ✅ **Expected result:** `newpass` works now.
 
+### Step 4: All settings from one ConfigMap
+
+A **ConfigMap** is like a Secret, but for normal settings: plain text, no base64. Here we put **all** settings into one ConfigMap and load them with one block.
+
+15. Read [`todo-app-config.yaml`](todo-app-config.yaml). Every key under `data:` becomes an environment variable.
+
+16. Read [`todo-app-deployment-configmap.yaml`](todo-app-deployment-configmap.yaml). The frontend has no `env:` anymore, only:
+
+    ```yaml
+              envFrom:
+                - configMapRef:
+                    name: todo-app-config
+    ```
+
+    What it means: "take **all** values of the ConfigMap `todo-app-config`".
+
+    > `envFrom` + `configMapRef` = all values. `env` + `valueFrom` + `configMapKeyRef` = one value. Don't mix them up.
+
+17. Apply both, the ConfigMap first:
+
+    ```bash
+    kubectl apply -f todo-app-config.yaml
+    kubectl apply -f todo-app-deployment-configmap.yaml
+    kubectl exec deploy/todo-app-frontend -- env | grep TODO
+    ```
+
+    ✅ **Expected result:** 4 variables: `TODO_APP_AUTH`, `TODO_APP_SECURITY_ENABLED`, `TODO_APP_AUTH_USERNAME`, `TODO_APP_AUTH_PASSWORD`.
+
+18. Log in with **admin / password123** in a new private window.
+
+    > ⚠️ Now the password is in a ConfigMap. `kubectl describe configmap todo-app-config` shows it in plain text. OK for this demo. Real passwords belong in a Secret.
+
 ## 🎁 Bonus
 
 <details>
