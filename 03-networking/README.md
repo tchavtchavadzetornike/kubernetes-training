@@ -33,6 +33,42 @@ flowchart LR
 
 **DNS:** every Service automatically gets a DNS name. Inside the same namespace, the Service name is enough: `http://todo-app-backend`.
 
+### What is an Ingress and why do we need it?
+
+**The problem:** a Service works only **inside** the cluster. Your browser is **outside**, so it can't reach a Service directly.
+
+**The solution:** an Ingress. It is the door from the outside into the cluster.
+
+- The cluster has **one** public address: `<TRAINING_HOST>` (the trainer gives it to you).
+- All browser requests arrive there, from all participants.
+- The Ingress looks at the **URL path** and sends each request to the right Service:
+
+```text
+http://<TRAINING_HOST>/anna/  ->  Service todo-app-frontend in namespace anna
+http://<TRAINING_HOST>/max/   ->  Service todo-app-frontend in namespace max
+```
+
+**Two parts:**
+
+| Part | What it is | Who makes it |
+|---|---|---|
+| **Ingress controller** | A program running in the cluster. It receives all traffic from outside. Ours is **Traefik** | Already installed by the trainer |
+| **Ingress rule** | Your rule: "this path goes to this Service". We write it as an **IngressRoute** | You, in this module |
+
+> Kubernetes also has a built-in kind called `Ingress` for the same job. We use Traefik's `IngressRoute` because it is easier to read.
+
+**Why the Middleware (`stripPrefix`)?** The frontend knows nothing about your namespace. It expects `/` and `/api/...`.
+So before the request reaches your Service, the Middleware removes `/<your-namespace>` from the start of the URL:
+
+```text
+/anna/api/info  ->  /api/info
+```
+
+**Why not without an Ingress?**
+
+- `kubectl port-forward` works only on your own laptop, and only while the command runs. Good for testing, not for users.
+- A Service of type `LoadBalancer` gets its own public address from AWS. That's one paid load balancer per Service. An Ingress shares one address for everything.
+
 ## 🛠️ Steps
 
 > `cd 03-networking`
