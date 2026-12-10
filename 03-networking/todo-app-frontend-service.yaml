@@ -1,14 +1,13 @@
-# TODO: replace the two <PLACEHOLDERS> below.
-# Use todo-app-backend-service.yaml as an example.
-apiVersion: v1
-kind: Service
+# TODO: replace the two <PLACEHOLDERS>. Use todo-app-backend-service.yaml as an example.
+apiVersion: v1                  # version of the Kubernetes format. For a Service it is always v1
+kind: Service                   # gives a group of Pods ONE fixed name
 metadata:
-  name: todo-app-frontend
+  name: todo-app-frontend       # name of the Service = its address inside the cluster: http://todo-app-frontend
 spec:
-  type: ClusterIP
-  selector:
-    <LABELS_OF_THE_FRONTEND_PODS>
+  type: ClusterIP               # reachable only inside the cluster. Traefik (the IngressRoute) brings the browser here
+  selector:                     # which Pods get the traffic: all Pods with these labels
+    <LABELS_OF_THE_FRONTEND_PODS>     # copy the labels of the frontend Pods from todo-app-deployment.yaml
   ports:
     - protocol: TCP
-      port: 80
-      targetPort: <PORT_OF_THE_FRONTEND_CONTAINER>
+      port: 80                  # the port of the Service. The IngressRoute sends traffic to this port
+      targetPort: <PORT_OF_THE_FRONTEND_CONTAINER>   # the port the frontend container listens on (containerPort)
