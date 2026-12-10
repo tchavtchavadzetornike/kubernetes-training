@@ -80,132 +80,148 @@ The frontend image supports **basic authentication** (a browser login popup) via
 
 ## 🛠️ Steps
 
-> `cd 04-configuration`
-> Services and IngressRoute from module 3 must still exist: `kubectl get svc,ingressroute`
+You start where module 3 ended: the app opens in your browser.
 
-### Step 1: Turn on the login with environment variables
+### Step 0: Go to the folder
 
-1. In [`todo-app-deployment.yaml`](todo-app-deployment.yaml), add an `env:` list with two variables to the **frontend** container (same indentation as `ports:`):
+```bash
+cd 04-configuration
+kubectl get svc,ingressroute
+```
+
+✅ **Expected result:** your 2 Services and 1 IngressRoute from module 3.
+
+### Step 1: Turn the login on
+
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **frontend** container, add `env:` under `ports:`, with the same indentation as `ports:`:
 
     ```yaml
-              env:
-                - name: TODO_APP_AUTH
-                  value: "on"
-                - name: TODO_APP_SECURITY_ENABLED
-                  value: "on"
+            - name: frontend
+              image: ikirakosyan/demo_frontend:0.8.0
+              ports:
+                - containerPort: 9080
+              env:                      # new
+                - name: TODO_APP_AUTH   # new
+                  value: "on"           # new
     ```
 
-    > Quote `"on"`! Unquoted, YAML may read `on` as the boolean `true`, and Kubernetes rejects it.
+    What it means: `env:` gives the app a setting. `TODO_APP_AUTH = "on"` tells the app to ask for a login.
 
-2. Apply and watch the frontend Pod being **replaced** (a new Pod starts, then the old one stops):
+    > Write `"on"` with quotes! Without quotes YAML reads it as `true`, and you get an error.
+
+2. Apply it:
 
     ```bash
     kubectl apply -f todo-app-deployment.yaml
-    kubectl get pods -w
+    kubectl get pods
     ```
 
-3. Reload the app in your browser.
+    ✅ **Expected result:** a new frontend Pod starts, the old one stops.
 
-    ✅ **Expected result:** a login popup. Log in with `admin` / `admin`.
+3. Reload the app in the browser.
 
-    > No popup? The old Pod may still answer for a few seconds while it shuts down. Wait ~10 seconds and reload.
+    ✅ **Expected result:** a login popup. Log in with **admin / admin** (the default user and password of the app).
 
-4. Check that the variables are really in the container:
+    > No popup? Wait 10 seconds and reload. The old Pod may still answer while it stops.
+
+### Step 2: Your own password from a Secret
+
+4. Make base64 text from the user and the password:
 
     ```bash
-    kubectl exec deploy/todo-app-frontend -- env
+    echo -n 'admin' | base64          # → YWRtaW4=
+    echo -n 'password123' | base64    # → cGFzc3dvcmQxMjM=
     ```
 
-    ✅ **Expected result:** the list contains `TODO_APP_AUTH=on` and `TODO_APP_SECURITY_ENABLED=on`.
-
-### Step 2: Your own credentials in a Secret
-
-1. Encode the values with base64:
-
-    ```bash
-    echo -n 'admin' | base64
-    echo -n 'password123' | base64
-    ```
-
-    > `-n` matters! Without it, a newline is encoded too, and your password becomes `password123⏎`.
+    > `-n` matters! Without it, a newline is added to your password.
 
     <details>
     <summary>Windows PowerShell</summary>
 
     ```powershell
+    [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("admin"))
     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("password123"))
     ```
 
     </details>
 
-2. Put the results into [`todo-app-basic-auth-secret.yaml`](todo-app-basic-auth-secret.yaml) and create the Secret:
+5. Open [`todo-app-basic-auth-secret.yaml`](todo-app-basic-auth-secret.yaml) and put the two values in:
+
+    ```yaml
+    data:
+      username: YWRtaW4=
+      password: cGFzc3dvcmQxMjM=
+    ```
+
+6. Create the Secret:
 
     ```bash
     kubectl apply -f todo-app-basic-auth-secret.yaml
-    kubectl get secrets
     kubectl describe secret todo-app-basic-auth
     ```
 
-    ✅ **Expected result:** `describe` shows the keys `username` and `password` with their **size** in bytes, but not their values (`5 bytes` and `11 bytes`).
+    ✅ **Expected result:** `username: 5 bytes` and `password: 11 bytes`. The values themselves are hidden.
 
-3. Reference the Secret from the frontend container. Add to its `env:` list:
+7. Tell the frontend to take the user and password from the Secret. In `todo-app-deployment.yaml`, add to the same `env:` list:
 
     ```yaml
-                - name: TODO_APP_AUTH_USERNAME
-                  valueFrom:
-                    secretKeyRef:
-                      name: todo-app-basic-auth   # name of the Secret
-                      key: username               # key inside the Secret
-                - name: TODO_APP_AUTH_PASSWORD
-                  valueFrom:
-                    secretKeyRef:
-                      name: todo-app-basic-auth
-                      key: password
+              env:
+                - name: TODO_APP_AUTH
+                  value: "on"
+                - name: TODO_APP_AUTH_USERNAME      # new
+                  valueFrom:                        # new
+                    secretKeyRef:                   # new
+                      name: todo-app-basic-auth     # new
+                      key: username                 # new
+                - name: TODO_APP_AUTH_PASSWORD      # new
+                  valueFrom:                        # new
+                    secretKeyRef:                   # new
+                      name: todo-app-basic-auth     # new
+                      key: password                 # new
     ```
 
-4. Apply and test:
+    What it means: "The value is not here. Take it from the Secret `todo-app-basic-auth`, key `username` (or `password`)."
+
+8. Apply it:
 
     ```bash
     kubectl apply -f todo-app-deployment.yaml
     ```
 
-    ✅ **Expected result:** the browser login now needs `admin` / `password123`.
-    (Use a private/incognito window: browsers remember basic-auth logins.)
+9. Open the app in a **private / incognito window** (the browser remembers the old login).
 
-    <details>
-    <summary>💡 Login still accepts the old password?</summary>
+    ✅ **Expected result:** the login is now **admin / password123**.
 
-    Your browser cached the old login. Open a private window, or test from the command line:
+### Step 3: Change the password. Does the app notice?
+
+10. Make a new password and put its base64 text in the Secret file as `password:`:
 
     ```bash
-    kubectl exec deploy/todo-app-backend -- curl -s -o /dev/null -w '%{http_code}\n' http://todo-app-frontend/
-    kubectl exec deploy/todo-app-backend -- curl -s -o /dev/null -w '%{http_code}\n' -u admin:password123 http://todo-app-frontend/
+    echo -n 'newpass' | base64
     ```
 
-    `401` = login required, `200` = login OK.
-
-    </details>
-
-### Step 3: Change the Secret. Does the Pod notice?
-
-1. Change the password in the Secret file to something else (base64-encoded!) and apply **only the Secret**:
+11. Apply **only the Secret**:
 
     ```bash
     kubectl apply -f todo-app-basic-auth-secret.yaml
     ```
 
-2. Try logging in with the new password. 🤔 It doesn't work. The **old** one still does!
+12. Log in with `newpass` in a new private window.
 
-    Environment variables are read **once, when the container starts**. A changed Secret doesn't restart anything.
+    ❌ **Expected result:** it doesn't work. The **old** password still works.
 
-3. Restart the frontend so it reads the new value:
+    Why? The app reads its settings only **once, when it starts**. Changing the Secret doesn't restart anything.
+
+13. Restart the frontend:
 
     ```bash
     kubectl rollout restart deployment todo-app-frontend
-    kubectl rollout status deployment todo-app-frontend
+    kubectl get pods
     ```
 
-    ✅ **Expected result:** now the new password works.
+14. Log in again in a new private window.
+
+    ✅ **Expected result:** `newpass` works now.
 
 ## 🎁 Bonus
 
