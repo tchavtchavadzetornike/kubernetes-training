@@ -1,30 +1,25 @@
-# Makes the frontend reachable from OUTSIDE the cluster via Traefik.
 # TODO: replace every <YOUR_NAMESPACE> (3x) and the two <...FRONTEND...> placeholders.
-#
-# Your app will be reachable at:  http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
-apiVersion: traefik.io/v1alpha1
-kind: IngressRoute
+# Your app will then be at:  http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
+apiVersion: traefik.io/v1alpha1 # IngressRoute comes from Traefik (not from Kubernetes itself), so it has Traefik's own version
+kind: IngressRoute              # brings traffic from OUTSIDE (your browser) to a Service
 metadata:
-  name: todo-app
+  name: todo-app                # name of the IngressRoute. You choose it
 spec:
-  routes:
+  routes:                       # a list of rules: "this URL goes to that Service"
     - kind: Rule
-      # The path must be unique in the WHOLE cluster -> we use your namespace name
-      match: PathPrefix(`/<YOUR_NAMESPACE>`)
-      middlewares:
-        - name: todo-app-strip-prefix
-      services:
+      match: PathPrefix(`/<YOUR_NAMESPACE>`)   # all URLs that start with /<your namespace>. Must be unique in the whole cluster, so we use your namespace
+      middlewares:              # steps that change the request before it goes to the Service
+        - name: todo-app-strip-prefix   # the Middleware defined below
+      services:                 # where the traffic goes
         - kind: Service
-          name: <NAME_OF_THE_FRONTEND_SERVICE>
-          port: <PORT_OF_THE_FRONTEND_SERVICE>
----
-# The frontend expects requests at "/", not at "/<YOUR_NAMESPACE>/".
-# This Middleware removes the prefix before forwarding the request.
+          name: <NAME_OF_THE_FRONTEND_SERVICE>   # the name from todo-app-frontend-service.yaml
+          port: <PORT_OF_THE_FRONTEND_SERVICE>   # the "port" of that Service (not targetPort)
+---                             # "---" starts the next object in the same file
 apiVersion: traefik.io/v1alpha1
-kind: Middleware
+kind: Middleware                # a Traefik step that changes the request
 metadata:
-  name: todo-app-strip-prefix
+  name: todo-app-strip-prefix   # the IngressRoute above uses this name
 spec:
-  stripPrefix:
-    prefixes:
+  stripPrefix:                  # removes the start of the URL: /<your namespace>/api/task -> /api/task
+    prefixes:                   # the frontend expects "/", it knows nothing about your namespace
       - /<YOUR_NAMESPACE>
