@@ -20,6 +20,20 @@ spec:
           image: ikirakosyan/demo_frontend:0.8.0   # image to download and run. Format: user/name:version
           ports:
             - containerPort: 9080   # the frontend app listens on port 9080
+          env:                      # settings for the app. The app reads them once, when it starts
+            - name: TODO_APP_AUTH   # "on" = the app asks for a login
+              value: "on"           # in quotes! Without quotes YAML reads on as true, and you get an error
+            # Step 7: remove "# " at the start of the next 10 lines
+            # - name: TODO_APP_AUTH_USERNAME
+            #   valueFrom:                  # the value is not here. It comes from a Secret
+            #     secretKeyRef:
+            #       name: todo-app-basic-auth   # name of the Secret
+            #       key: username               # which value inside the Secret
+            # - name: TODO_APP_AUTH_PASSWORD
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: todo-app-basic-auth
+            #       key: password
 ---                             # "---" starts the next object in the same file
 apiVersion: apps/v1             # version of the Kubernetes format. For a Deployment it is always apps/v1
 kind: Deployment                # keeps your Pods running: a Pod dies, it makes a new one
