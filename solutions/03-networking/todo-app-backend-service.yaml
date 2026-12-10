@@ -1,17 +1,13 @@
-# A Service gives a group of Pods ONE stable name and IP address.
-apiVersion: v1
-kind: Service
+apiVersion: v1                  # version of the Kubernetes format. For a Service it is always v1
+kind: Service                   # gives a group of Pods ONE fixed name. Pods come and go, the Service name stays
 metadata:
-  # The name is also the DNS name inside the namespace: http://todo-app-backend
-  # The frontend expects EXACTLY this name -> don't change it.
-  name: todo-app-backend
+  name: todo-app-backend        # this is also the address: http://todo-app-backend. The frontend calls exactly this name, don't change it
 spec:
-  type: ClusterIP            # only reachable inside the cluster
-  # Send traffic to all Pods that have these labels
-  selector:
+  type: ClusterIP               # reachable only inside the cluster (from other Pods). This is the default
+  selector:                     # send traffic to all Pods with these labels (the backend Pods from the Deployment)
     app.kubernetes.io/name: todo-app
     app.kubernetes.io/component: backend
   ports:
-    - protocol: TCP
-      port: 80               # the port the Service listens on  (callers use this)
-      targetPort: 8080       # the port the container listens on (containerPort)
+    - protocol: TCP             # TCP is normal for web traffic. Default, you could leave it out
+      port: 80                  # the port of the Service. Others call http://todo-app-backend:80 (80 = http default)
+      targetPort: 8080          # the port of the container (containerPort). The Service forwards 80 -> 8080
