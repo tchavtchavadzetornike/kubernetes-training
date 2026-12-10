@@ -157,10 +157,24 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 ### Slide 33: Browser to backend
 "This is the way from your browser to the backend: browser, Traefik, frontend Service, frontend Pod, backend Service, backend Pod. We build this now."
 
-### Slide 34: Two ports
+### Slide 34: Why an Ingress
+"A Service works only inside the cluster. Your browser is outside. So we need a door from outside: the Ingress."
+"The cluster has one public address for all of you. Traefik receives every request and looks at the path. /anna goes to anna's app, /max goes to max's app."
+"Traefik is the Ingress controller. It is already installed. You only write the rule: the IngressRoute."
+"The frontend doesn't know your namespace. So the Middleware cuts /your-namespace off the URL before the request goes to your Service."
+
+### Slide 35: Browser to container
+"Each part decides one thing. The IngressRoute picks the Service. The Service picks the Pods, by labels. targetPort picks the port in the container. replicas decides how many Pods share the traffic."
+"The Ingress never talks to a container directly. It always goes through a Service."
+
+### Slide 36: What else an Ingress can do
+"Today we only use the path and stripPrefix. In real projects you will also see these: host names, HTTPS, redirects, login, limits, and splitting traffic between two versions."
+"Examples are in the README of module 3. Only to read, don't apply them."
+
+### Slide 37: Two ports
 "port is the port others call. targetPort is the port of the container. If you see 'Endpoints: none', the labels don't match. This is the most common mistake."
 
-### Slide 35: Your turn
+### Slide 38: Your turn
 "Go to 03-networking. You have about one hour. At the end you open the app in your browser."
 → 404? Check the namespace and path in the IngressRoute, and the slash at the end of the URL.
 → Still stuck? Use port-forward.
@@ -171,19 +185,32 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Module 4 · Configuration (17:25)
 
-### Slide 36: Same image everywhere
+### Slide 39: Same image everywhere
 "We use the same image everywhere. Only the settings change. Normal settings go in environment variables. Passwords go in Secrets."
 
-### Slide 37: Three ways
+### Slide 40: Three ways
 "There are three ways. Choose by: is it secret or not? Always put quotes around values like "on" and "true". Without quotes, YAML reads them wrong."
 
-### Slide 38: Three things about Secrets
+### Slide 41: Environment variable
+"An environment variable is a name and a value. You set it in the Deployment. The container reads it once, when it starts."
+"Kubernetes doesn't decide the names. The app does. Our frontend reads TODO_APP_AUTH. If it is on, the app asks for a login."
+→ Optional: run kubectl exec deploy/todo-app-frontend -- env and show the list.
+
+### Slide 42: Three things about Secrets
 "Three things about Secrets. First: base64 is not encryption. Anyone can decode it. Second: access rights protect the Secret. Third: environment variables are read only at start. If you change the Secret, restart the Pod."
 
-### Slide 39: Secret as env
+### Slide 43: Secret as env
 "The Pod only points to the Secret. The password is not in the Deployment. Use echo -n so you don't add a newline. If the browser remembers the old login, use a private window."
 
-### Slide 40: Your turn
+### Slide 44: When the app sees a change
+"If you change env in the Deployment, Kubernetes starts new Pods for you. You only apply."
+"If you change the Secret, nothing happens. The Pods keep the old value. You must restart them with rollout restart."
+
+### Slide 45: Common errors
+"These are the errors you will most likely see in this module. CreateContainerConfigError means the Secret or the key name is wrong. Look at kubectl describe pod, at the Events."
+"The same table is in the README of module 4."
+
+### Slide 46: Your turn
 "Go to 04-configuration. You have about 45 minutes."
 "Why do we need step 5?" → Because environment variables are read only at start.
 
@@ -191,13 +218,13 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Wrap-up day 1 (18:30)
 
-### Slide 41: What you built
+### Slide 47: What you built
 "Today you used five objects, and the app runs in your browser. What was the hardest part?"
 
-### Slide 42: Tomorrow
+### Slide 48: Tomorrow
 "Tomorrow we add a database with a disk, StatefulSets, health checks and jobs."
 
-### Slide 43: Leave your app running
+### Slide 49: Leave your app running
 "Please don't delete anything. We continue from here tomorrow at 12:00. Any questions?"
 
 ---
@@ -207,17 +234,17 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 ### Before 12:00 on Friday
 - The cluster stays on overnight, so the URL and kubeconfigs are the same.
 
-### Slide 44: Title (12:00)
+### Slide 50: Title (12:00)
 "Good morning, welcome back. Today the app keeps its data, and Kubernetes checks if the app is healthy."
 
-### Slide 45: Where we stopped
+### Slide 51: Where we stopped
 "A short recap. I ask, you answer."
 → Ask the 4 questions before you show the answers.
 
-### Slide 46: Agenda · Slide 47: Times
+### Slide 52: Agenda · Slide 53: Times
 "Today we do modules 5 to 8. The long break is at 14:45."
 
-### Slide 48: Is your app still running?
+### Slide 54: Is your app still running?
 "Please open your app and write 'ok' in the chat."
 → Not working? Apply the Services and IngressRoute from 03-networking again.
 
@@ -225,20 +252,20 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Module 5 · Persistence (12:20)
 
-### Slide 49: Containers forget
+### Slide 55: Containers forget
 "When a container is replaced, its files are gone. If you want to keep data, you need a disk."
 
-### Slide 50: Where the data lives
+### Slide 56: Where the data lives
 "With a PVC you ask for a disk, for example 1 GB. AWS creates the disk. The Pod uses it as a folder."
 
-### Slide 51: What survives what
+### Slide 57: What survives what
 "We go step by step. First, the todos are in memory. A restart deletes them. Then PostgreSQL without a disk. A database restart deletes them. Then PostgreSQL with a disk. Now the todos stay."
 "Important: without a disk, the new database is empty. Even the tables are gone, so you get a 500 error. This is expected. Restart the backend to fix it."
 
-### Slide 52: Mounting the PVC
+### Slide 58: Mounting the PVC
 "volumeMounts is in the container. volumes is in the Pod. The names must be the same. We use subPath because a new disk has a lost+found folder, and PostgreSQL needs an empty folder. A PVC in Pending is normal until a Pod uses it."
 
-### Slide 53: Your turn
+### Slide 59: Your turn
 "Go to 05-persistence. You have about 55 minutes."
 → A 500 error after a database restart without a disk is expected. The README explains it.
 13:35: short break, 10 min
@@ -247,16 +274,16 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Module 6 · StatefulSets (13:45)
 
-### Slide 54: Fixed name, own disk
+### Slide 60: Fixed name, own disk
 "In a Deployment all Pods are the same. In a StatefulSet each Pod has a fixed name, like -0 and -1, and its own disk."
 
-### Slide 55: Deployment or StatefulSet
+### Slide 61: Deployment or StatefulSet
 "Use a Deployment for frontend and backend. Use a StatefulSet for databases. When you delete a StatefulSet, the disks stay. Your data is safe."
 
-### Slide 56: volumeClaimTemplates
+### Slide 62: volumeClaimTemplates
 "You don't need a PVC file. Kubernetes creates one PVC per Pod. Important: 2 replicas does not mean the data is copied. It is two separate databases."
 
-### Slide 57: Your turn
+### Slide 63: Your turn
 "Go to 06-statefulsets. You have about 45 minutes."
 → The todos from module 5 are gone because this is a new disk. This is expected.
 14:45: long break, 45 min. "We continue at 15:30."
@@ -265,19 +292,19 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Module 7 · Probes (15:30)
 
-### Slide 58: Running doesn't mean working
+### Slide 64: Running doesn't mean working
 "Running does not mean the app works. Probes are health checks."
 
-### Slide 59: Three questions
+### Slide 65: Three questions
 "There are three probes. Startup: has the app started? Readiness: can it get traffic? If not, Kubernetes sends no traffic, but doesn't restart it. Liveness: is the app stuck? If yes, Kubernetes restarts it."
 
-### Slide 60: Liveness checks only itself
+### Slide 66: Liveness checks only itself
 "Don't check the database in the liveness probe. If the database is down, all backends restart again and again. The readiness probe can check the database. The liveness probe checks only the app itself."
 
-### Slide 61: Backend probes
+### Slide 67: Backend probes
 "Java starts slowly. The startupProbe gives it up to 150 seconds. In the exercise you break the probes on purpose with port 9999."
 
-### Slide 62: Your turn
+### Slide 68: Your turn
 "Go to 07-probes. You have about 55 minutes."
 "Did everyone see READY 0/1 and RESTARTS going up?"
 16:45: short break, 10 min
@@ -286,15 +313,15 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Module 8 · Jobs & CronJobs (16:55)
 
-### Slide 63: Run, then stop
+### Slide 69: Run, then stop
 "Some work runs and then stops, like backups or reports. A Job runs once. A CronJob runs on a schedule."
 
-### Slide 64: Schedule
+### Slide 70: Schedule
 "The schedule uses the cron format, like on Linux."
 → Read 2 or 3 examples.
 "Forbid means: if the last run is not finished, skip the next one."
 
-### Slide 65: Your turn
+### Slide 71: Your turn
 "This is the last module. Go to 08-jobs. You have about 40 minutes."
 → hello-now already gone? That's because of ttlSecondsAfterFinished. It's OK.
 
@@ -302,20 +329,20 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 
 ## Wrap-up (17:50)
 
-### Slide 66: You made it
+### Slide 72: You made it
 "That's it. You started with one broken Pod and now you have a full app. Good work."
 
-### Slide 67: What you built
+### Slide 73: What you built
 "You wrote or finished the YAML for everything on this slide."
 
-### Slide 68: Where to go next
+### Slide 74: Where to go next
 "What to learn next: Helm to package your YAML files, autoscaling for more load, and GitOps to manage the cluster from Git."
 
-### Slide 69: Clean up
+### Slide 75: Clean up
 "Now we clean up. Run the cleanup commands at the end of the 08-jobs README. Delete your PVCs. Then check that kubectl get all,pvc shows nothing."
 
-### Slide 70: Thank you
+### Slide 76: Thank you
 "Thank you all. Please give me feedback: what was good, what was too fast, what was missing? The repo stays online, so you can do everything again."
 
-### Slide 71: Closing
+### Slide 77: Closing
 → Stop sharing. Then tell me to delete the cluster.
