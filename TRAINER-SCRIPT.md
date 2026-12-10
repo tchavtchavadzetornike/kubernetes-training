@@ -157,25 +157,27 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 ### Slide 33: Browser to backend
 "This is the way from your browser to the backend: browser, Traefik, frontend Service, frontend Pod, backend Service, backend Pod. We build this now."
 
-### Slide 34: Why an Ingress
-"A Service works only inside the cluster. Your browser is outside. So we need a door from outside: the Ingress."
-"The cluster has one public address for all of you. Traefik receives every request and looks at the path. /anna goes to anna's app, /max goes to max's app."
-"Traefik is the Ingress controller. It is already installed. You only write the rule: the IngressRoute."
-"The frontend doesn't know your namespace. So the Middleware cuts /your-namespace off the URL before the request goes to your Service."
+### Slide 34: Pod IPs change
+"Before we build anything, let's see the problem. Right now the frontend finds the backend through hostAliases. That is an IP written by hand: 127.0.0.1, the frontend Pod itself. Since module 2 the backend is in its own Pod, so this doesn't work."
+→ Show it live: kubectl get pods -o wide. Point at the IP column.
+→ Call the backend by name from the frontend: error. Call it by the backend Pod IP: works.
+→ Delete the backend Pod. Show the new IP. Call the old IP: error.
+"A Pod IP lives only as long as the Pod. Delete, crash, update: new Pod, new IP. We need a name that stays. That is a Service."
 
-### Slide 35: Browser to container
-"Each part decides one thing. The IngressRoute picks the Service. The Service picks the Pods, by labels. targetPort picks the port in the container. replicas decides how many Pods share the traffic."
-"The Ingress never talks to a container directly. It always goes through a Service."
+### Slide 35: With a Service, the name stays
+"Same test, now with a Service. We delete the backend Pod again. The name todo-app-backend still works. In describe you see Endpoints: that is the IP of the new Pod. The Service finds the Pods by their labels and updates itself."
 
-### Slide 36: What else an Ingress can do
-"Today we only use the path and stripPrefix. In real projects you will also see these: host names, HTTPS, redirects, login, limits, and splitting traffic between two versions."
-"Examples are in the README of module 3. Only to read, don't apply them."
+### Slide 36: Your laptop can't reach a Service
+"The Service has an IP too, the CLUSTER-IP. Try to open it in your browser: nothing. This IP exists only inside the cluster."
+"So we need a way in from outside. The cluster has one public address for all of you. Traefik is already installed and receives everything that comes there. Your IngressRoute tells it: my namespace path goes to my Service."
+"The app doesn't know your namespace. The stripPrefix part cuts it off the URL."
 
 ### Slide 37: Two ports
 "port is the port others call. targetPort is the port of the container. If you see 'Endpoints: none', the labels don't match. This is the most common mistake."
 
 ### Slide 38: Your turn
 "Go to 03-networking. You have about one hour. At the end you open the app in your browser."
+"Start with step 2: see with your own eyes that Pod IPs change. Then build the Services and the IngressRoute."
 → 404? Check the namespace and path in the IngressRoute, and the slash at the end of the URL.
 → Still stuck? Use port-forward.
 "Please open your app and add a todo. Leave it running."
