@@ -93,21 +93,17 @@ kubectl get svc,ingressroute
 
 ### Step 1: Turn the login on
 
-1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **frontend** container, add `env:` under `ports:`, with the same indentation as `ports:`:
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml) and read it. The **frontend** container now has `env:`:
 
     ```yaml
-            - name: frontend
-              image: ikirakosyan/demo_frontend:0.8.0
-              ports:
-                - containerPort: 9080
-              env:                      # new
-                - name: TODO_APP_AUTH   # new
-                  value: "on"           # new
+              env:
+                - name: TODO_APP_AUTH
+                  value: "on"
     ```
 
     What it means: `env:` gives the app a setting. `TODO_APP_AUTH = "on"` tells the app to ask for a login.
 
-    > Write `"on"` with quotes! Without quotes YAML reads it as `true`, and you get an error.
+    > `"on"` is in quotes. Without quotes YAML reads it as `true`, and you get an error.
 
 2. Apply it:
 
@@ -162,22 +158,22 @@ kubectl get svc,ingressroute
 
     ✅ **Expected result:** `username: 5 bytes` and `password: 11 bytes`. The values themselves are hidden.
 
-7. Tell the frontend to take the user and password from the Secret. In `todo-app-deployment.yaml`, add to the same `env:` list:
+7. Tell the frontend to take the user and password from the Secret. In `todo-app-deployment.yaml`, **remove `# ` at the start of the 10 lines** under `# Step 7`. It must look like this:
 
     ```yaml
               env:
                 - name: TODO_APP_AUTH
                   value: "on"
-                - name: TODO_APP_AUTH_USERNAME      # new
-                  valueFrom:                        # new
-                    secretKeyRef:                   # new
-                      name: todo-app-basic-auth     # new
-                      key: username                 # new
-                - name: TODO_APP_AUTH_PASSWORD      # new
-                  valueFrom:                        # new
-                    secretKeyRef:                   # new
-                      name: todo-app-basic-auth     # new
-                      key: password                 # new
+                - name: TODO_APP_AUTH_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-app-basic-auth
+                      key: username
+                - name: TODO_APP_AUTH_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-app-basic-auth
+                      key: password
     ```
 
     What it means: "The value is not here. Take it from the Secret `todo-app-basic-auth`, key `username` (or `password`)."
