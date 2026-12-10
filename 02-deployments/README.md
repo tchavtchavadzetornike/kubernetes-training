@@ -34,36 +34,9 @@ How does a Deployment know which Pods are "its" Pods? Through **labels**:
 
 ### Step 1: Create a Deployment from the Pod
 
-1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). Follow the `TODO` comment: paste the Pod spec from module 1 (with the **fixed** image tag!).
-
-    <details>
-    <summary>💡 Hint: how it should look</summary>
-
-    ```yaml
-      template:
-        metadata:
-          labels:
-            app.kubernetes.io/name: todo-app
-            app.kubernetes.io/component: full-app
-        spec:
-          containers:
-            - name: frontend
-              image: ikirakosyan/demo_frontend:0.8.0
-              ports:
-                - containerPort: 9080
-            - name: backend
-              image: ikirakosyan/demo_backend:<FIXED_TAG>
-              ports:
-                - containerPort: 8080
-          hostAliases:
-            - ip: "127.0.0.1"
-              hostnames:
-                - "todo-app-backend"
-    ```
-
-    YAML is **indentation-sensitive**. Use spaces, never tabs.
-
-    </details>
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml) and read it. Every line has a comment.
+    - `template.spec` is the Pod from module 1 (with the fixed image). The Deployment creates its Pods from it.
+    - `template.metadata.labels` gives every new Pod a label. The `selector` uses the same label to find its own Pods.
 
 2. Apply it:
 
