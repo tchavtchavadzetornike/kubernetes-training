@@ -132,7 +132,7 @@ kubectl get pods
 ### Step 4: IngressRoute, the way in from outside
 
 1. Open [`todo-app-ingress.yaml`](todo-app-ingress.yaml) and replace all placeholders:
-    - `<YOUR_NAMESPACE>` (3 times): your namespace name, e.g. `max-mustermann`
+    - `<YOUR_NAMESPACE>` (2 times): your namespace name, e.g. `max-mustermann`
     - the frontend **Service** name and **Service** port (not the container port!)
 
 2. Apply it:
