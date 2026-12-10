@@ -1,47 +1,47 @@
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: todo-app-frontend
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
+apiVersion: apps/v1             # version of the Kubernetes format. For a Deployment it is always apps/v1
+kind: Deployment                # what you create. A Deployment keeps your Pods running: a Pod dies, it makes a new one
+metadata:                       # information about the Deployment
+  name: todo-app-frontend     # name of the Deployment. You choose it
+spec:                           # what the Deployment should do
+  replicas: 1                   # how many copies of the Pod should run
+  selector:                     # which Pods belong to this Deployment
+    matchLabels:                # all Pods that have exactly these labels
       app.kubernetes.io/name: todo-app
-      app.kubernetes.io/component: frontend
-  template:
+      app.kubernetes.io/component: frontend      # this Deployment runs only the frontend
+  template:                     # the blueprint for every Pod this Deployment creates
     metadata:
-      labels:
+      labels:                   # labels of each new Pod. Must be the same as matchLabels above
         app.kubernetes.io/name: todo-app
         app.kubernetes.io/component: frontend
-    spec:
+    spec:                       # what runs in each Pod
       containers:
         - name: frontend
-          image: ikirakosyan/demo_frontend:0.8.0
+          image: ikirakosyan/demo_frontend:0.8.0   # image to download and run. Format: user/name:version
           ports:
-            - containerPort: 9080
-      hostAliases:
-        - ip: "127.0.0.1"
+            - containerPort: 9080   # the frontend app listens on port 9080
+      hostAliases:              # the frontend only starts if the name "todo-app-backend" exists. This creates it
+        - ip: "127.0.0.1"       # = this Pod. Only so the name exists. Real calls to the backend work from module 3
           hostnames:
             - "todo-app-backend"
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: todo-app-backend
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
+---                             # "---" starts the next object in the same file
+apiVersion: apps/v1             # version of the Kubernetes format. For a Deployment it is always apps/v1
+kind: Deployment                # what you create. A Deployment keeps your Pods running: a Pod dies, it makes a new one
+metadata:                       # information about the Deployment
+  name: todo-app-backend      # name of the Deployment. You choose it
+spec:                           # what the Deployment should do
+  replicas: 1                   # how many copies of the Pod should run
+  selector:                     # which Pods belong to this Deployment
+    matchLabels:                # all Pods that have exactly these labels
       app.kubernetes.io/name: todo-app
-      app.kubernetes.io/component: backend
-  template:
+      app.kubernetes.io/component: backend       # this Deployment runs only the backend
+  template:                     # the blueprint for every Pod this Deployment creates
     metadata:
-      labels:
+      labels:                   # labels of each new Pod. Must be the same as matchLabels above
         app.kubernetes.io/name: todo-app
         app.kubernetes.io/component: backend
-    spec:
+    spec:                       # what runs in each Pod
       containers:
         - name: backend
-          image: ikirakosyan/demo_backend:0.3.0
+          image: ikirakosyan/demo_backend:0.3.0    # the fixed version from module 1
           ports:
-            - containerPort: 8080
+            - containerPort: 8080   # the backend app listens on port 8080

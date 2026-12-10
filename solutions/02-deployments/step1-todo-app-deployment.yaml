@@ -1,29 +1,29 @@
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: todo-app
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: todo-app
-      app.kubernetes.io/component: full-app
-  template:
+apiVersion: apps/v1             # version of the Kubernetes format. For a Deployment it is always apps/v1
+kind: Deployment                # what you create. A Deployment keeps your Pods running: a Pod dies, it makes a new one
+metadata:                       # information about the Deployment
+  name: todo-app                # name of the Deployment. You choose it. Used in commands: kubectl get deployment todo-app
+spec:                           # what the Deployment should do
+  replicas: 1                   # how many copies of the Pod should run
+  selector:                     # which Pods belong to this Deployment
+    matchLabels:                # all Pods that have exactly these labels
+      app.kubernetes.io/name: todo-app          # key: app.kubernetes.io/name, value: todo-app
+      app.kubernetes.io/component: full-app     # which part of the app. full-app = frontend + backend in one Pod
+  template:                     # the blueprint for every Pod this Deployment creates
     metadata:
-      labels:
+      labels:                   # labels of each new Pod. Must be the same as matchLabels above, or you get an error
         app.kubernetes.io/name: todo-app
         app.kubernetes.io/component: full-app
-    spec:
-      containers:
-        - name: frontend
-          image: ikirakosyan/demo_frontend:0.8.0
+    spec:                       # the Pod spec: what runs in each Pod (same as in module 1)
+      containers:                   # list of containers. Each "-" = one container
+        - name: frontend            # your choice. Used with: kubectl logs todo-app -c frontend
+          image: ikirakosyan/demo_frontend:0.8.0   # user/repository:tag (tag = version, from Docker Hub)
           ports:
-            - containerPort: 9080
+            - containerPort: 9080   # port the app listens on. Set by the app, not by you
         - name: backend
-          image: ikirakosyan/demo_backend:0.3.0
+          image: ikirakosyan/demo_backend:0.3.0    # FIX: 1.0.0 does not exist
           ports:
-            - containerPort: 8080
-      hostAliases:
-        - ip: "127.0.0.1"
+            - containerPort: 8080   # must differ from 9080: both containers share one IP
+      hostAliases:                  # the frontend calls the backend by the name "todo-app-backend". Without this name, the frontend does not start
+        - ip: "127.0.0.1"           # = this Pod. Only so the name exists. Real calls to the backend work from module 3
           hostnames:
-            - "todo-app-backend"
+            - "todo-app-backend"    # the name the frontend uses. In module 3 a Service gives this name, and you delete this block
