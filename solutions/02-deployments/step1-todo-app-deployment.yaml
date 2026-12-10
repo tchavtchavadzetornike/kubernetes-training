@@ -13,14 +13,14 @@ spec:                           # what the Deployment should do
       labels:                   # labels of each new Pod. Must be the same as matchLabels above, or you get an error
         app.kubernetes.io/name: todo-app
         app.kubernetes.io/component: full-app
-    spec:                       # the Pod spec: what runs in each Pod (same as in module 1)
+    spec:                       # the Pod: what runs in each Pod. Same as in module 1
       containers:                   # list of containers. Each "-" = one container
-        - name: frontend            # your choice. Used with: kubectl logs todo-app -c frontend
+        - name: frontend            # your choice. Used with: kubectl logs <pod-name> -c frontend
           image: ikirakosyan/demo_frontend:0.8.0   # user/repository:tag (tag = version, from Docker Hub)
           ports:
             - containerPort: 9080   # port the app listens on. Set by the app, not by you
         - name: backend
-          image: ikirakosyan/demo_backend:0.3.0    # FIX: 1.0.0 does not exist
+          image: ikirakosyan/demo_backend:0.3.0    # the fixed version from module 1
           ports:
             - containerPort: 8080   # must differ from 9080: both containers share one IP
       hostAliases:                  # the frontend calls the backend by the name "todo-app-backend". Without this name, the frontend does not start
