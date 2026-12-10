@@ -84,9 +84,12 @@ Slide numbers match `slides/kubernetes-training.pptx`.
 → Error? Usually a wrong path. kubectl config view --minify shows which file is used.
 
 ### Slide 20: What's in your kubeconfig
-"What is in the file you got? Three things. The server: where the cluster is. The token: who you are. It is like a password, so don't share it. And the namespace: your name. kubectl uses it when you don't write -n."
-"Everyone gets their own file, because the token decides what you can do: everything in your namespace, nothing outside."
-→ Optional: run kubectl config view --minify and show it. The token is hidden there.
+"This is your kubeconfig file, as you see it with cat. The token is hidden here. It has three parts."
+"Part 1, clusters: which cluster. server is the address of our cluster on AWS. The certificate proves it is really our cluster, like HTTPS in the browser."
+"Part 2, users: who you are. The token is like your password. Never share it, never put it in Git."
+"Part 3, contexts: puts it together: this cluster, this user, this namespace. Your namespace is your name, so you don't need -n in every command."
+"current-context says which context kubectl uses now. You have only one."
+→ In your real file the names have quotes, like "apiVersion". That's the same thing.
 
 ### Slide 21: Six commands
 "You need these six commands today. If something doesn't work, run describe and look at the Events at the bottom. This finds most problems."
