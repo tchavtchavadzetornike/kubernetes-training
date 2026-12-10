@@ -33,66 +33,236 @@ flowchart LR
 
 **DNS:** every Service automatically gets a DNS name. Inside the same namespace, the Service name is enough: `http://todo-app-backend`.
 
-### What is an Ingress and why do we need it?
+## 🛠️ Steps
 
-**The problem:** a Service works only **inside** the cluster. Your browser is **outside**, so it can't reach a Service directly.
+> `cd 03-networking`
 
-**The solution:** an Ingress. It is the door from the outside into the cluster.
+### Step 1: Start from a known state
 
-- The cluster has **one** public address: `<TRAINING_HOST>` (the trainer gives it to you).
-- All browser requests arrive there, from all participants.
-- The Ingress looks at the **URL path** and sends each request to the right Service:
+This folder contains the result of module 2:
 
-```text
-http://<TRAINING_HOST>/anna/  ->  Service todo-app-frontend in namespace anna
-http://<TRAINING_HOST>/max/   ->  Service todo-app-frontend in namespace max
+```bash
+kubectl apply -f todo-app-deployment.yaml
+kubectl get pods
 ```
 
-**Two parts:**
+✅ **Expected result:** one `todo-app-frontend-...` and one `todo-app-backend-...` Pod, both `1/1 Running`.
 
-| Part | What it is | Who makes it |
-|---|---|---|
-| **Ingress controller** | A program running in the cluster. It receives all traffic from outside. Ours is **Traefik** | Already installed by the trainer |
-| **Ingress rule** | Your rule: "this path goes to this Service". We write it as an **IngressRoute** | You, in this module |
+### Step 2: See the problem: Pod IPs change
 
-> Kubernetes also has a built-in kind called `Ingress` for the same job. We use Traefik's `IngressRoute` because it is easier to read.
+Right now the frontend finds the backend through `hostAliases` in `todo-app-deployment.yaml`:
 
-**Why the Middleware (`stripPrefix`)?** The frontend knows nothing about your namespace. It expects `/` and `/api/...`.
-So before the request reaches your Service, the Middleware removes `/<your-namespace>` from the start of the URL:
-
-```text
-/anna/api/info  ->  /api/info
+```yaml
+hostAliases:
+  - ip: "127.0.0.1"          # an IP address, written by hand
+    hostnames:
+      - "todo-app-backend"   # this name = that IP
 ```
 
-**Why not without an Ingress?**
+`127.0.0.1` means "this Pod itself". In module 1 the backend was in the same Pod, so that was fine.
+Since module 2 the backend runs in **its own Pod**, with its own IP. Let's see what that means.
 
-- `kubectl port-forward` works only on your own laptop, and only while the command runs. Good for testing, not for users.
-- A Service of type `LoadBalancer` gets its own public address from AWS. That's one paid load balancer per Service. An Ingress shares one address for everything.
+1. See the IP of each Pod. Kubernetes gives every Pod an IP when the Pod starts. You don't choose it:
 
-### How a request travels: from the browser to the container
+    ```bash
+    kubectl get pods -o wide
+    ```
 
-```text
-Browser
-  -> Traefik (Ingress controller)   reads your IngressRoute: "which Service?"
-  -> Service                        reads its selector: "which Pods?" (by labels)
-  -> one of the Pods                the Service picks one, so the load is shared
-  -> the container                  targetPort of the Service = containerPort
+    ✅ **Expected result:** a column `IP`, for example `10.0.1.23` for the frontend and `10.0.2.45` for the backend. **Write down the backend IP.**
+
+2. From the frontend Pod, call the backend by its name:
+
+    ```bash
+    kubectl exec deploy/todo-app-frontend -- curl -sS --max-time 3 http://todo-app-backend/api/info
+    ```
+
+    ❌ **Expected result:** an error (`Failed to connect`). The name points to `127.0.0.1`, the frontend Pod itself. There is no backend there.
+
+3. Now call the backend by **its IP** (your IP from 1., port `8080`):
+
+    ```bash
+    kubectl exec deploy/todo-app-frontend -- curl -sS --max-time 3 http://<BACKEND_POD_IP>:8080/api/info
+    ```
+
+    ✅ **Expected result:** `We <3 Kubernetes`. It works! So could we just write this IP into `hostAliases`? Let's test.
+
+4. Delete the backend Pod. The Deployment creates a new one:
+
+    ```bash
+    kubectl delete pod -l app.kubernetes.io/component=backend
+    kubectl get pods -o wide
+    ```
+
+    ✅ **Expected result:** a new backend Pod (new name) with a **new IP**.
+
+5. Call the **old** IP again (the same command as in 3.):
+
+    ❌ **Expected result:** an error (timeout). Nothing lives at that IP anymore.
+
+**What you learned:** a Pod IP is only valid while that Pod lives. The Pod crashes, gets deleted, gets updated, or you scale: new Pod, new IP.
+An IP written by hand breaks. We need a **name that stays the same** and always points to the current Pods. That is a **Service**.
+
+### Step 3: Backend Service
+
+1. Read [`todo-app-backend-service.yaml`](todo-app-backend-service.yaml), then create it:
+
+    ```bash
+    kubectl apply -f todo-app-backend-service.yaml
+    kubectl get services
+    ```
+
+2. Check that the Service actually found the backend Pod:
+
+    ```bash
+    kubectl describe service todo-app-backend
+    ```
+
+    ✅ **Expected result:** a line like `Endpoints: 10.42.0.15:8080`, which is the IP of your backend Pod.
+
+    > ❗ If `Endpoints` is **empty** (`<none>`), the `selector` doesn't match the Pod labels.
+    > This is the **#1 networking mistake** in Kubernetes. Compare with `kubectl get pods --show-labels`.
+
+3. Now the name `todo-app-backend` exists for real, so the frontend doesn't need the `hostAliases` trick anymore.
+   **Delete the whole `hostAliases:` block** from the frontend in `todo-app-deployment.yaml` and apply:
+
+    ```bash
+    kubectl apply -f todo-app-deployment.yaml
+    ```
+
+    <details>
+    <summary>🤔 Why does this matter?</summary>
+
+    With `hostAliases`, the name `todo-app-backend` pointed to `127.0.0.1`, which is the frontend Pod **itself**.
+    Since the split, the backend is no longer in that Pod, so API calls would go nowhere.
+    Without `hostAliases`, the name is resolved by the **cluster DNS** and points to the backend Service.
+
+    </details>
+
+4. Test it from **inside the frontend** Pod. `deploy/<name>` picks a Pod of that Deployment for you:
+
+    ```bash
+    kubectl exec -it deploy/todo-app-frontend -- sh
+    ```
+
+    Inside the container:
+
+    ```bash
+    nslookup todo-app-backend
+    curl http://todo-app-backend/api/info
+    exit
+    ```
+
+    ✅ **Expected result:** `nslookup` shows the Service IP, and `curl` returns `We <3 Kubernetes`.
+
+    > No port in the URL? HTTP uses port **80** by default, which is the Service `port`.
+
+5. Now repeat the test from Step 2: delete the backend Pod.
+
+    ```bash
+    kubectl delete pod -l app.kubernetes.io/component=backend
+    kubectl get pods -o wide
+    ```
+
+    Wait until the new backend Pod is `Running`, then:
+
+    ```bash
+    kubectl exec deploy/todo-app-frontend -- curl -sS http://todo-app-backend/api/info
+    kubectl describe service todo-app-backend
+    ```
+
+    ✅ **Expected result:** `We <3 Kubernetes` still works. `Endpoints` shows the **new** Pod IP. The Service found the new Pod by itself, through its labels.
+
+### Step 4: Frontend Service
+
+1. Open [`todo-app-frontend-service.yaml`](todo-app-frontend-service.yaml) and replace the two placeholders.
+
+    <details>
+    <summary>💡 Hint</summary>
+
+    - `selector`: the labels of the **frontend** Pods. Look at the frontend Deployment or the backend Service file.
+    - `targetPort`: the `containerPort` of the frontend container.
+
+    </details>
+
+2. Create it and check the endpoints:
+
+    ```bash
+    kubectl apply -f todo-app-frontend-service.yaml
+    kubectl describe service todo-app-frontend
+    ```
+
+3. Test from **inside the backend** Pod this time:
+
+    ```bash
+    kubectl exec -it deploy/todo-app-backend -- curl -s http://todo-app-frontend
+    ```
+
+    ✅ **Expected result:** HTML output starting with `<!doctype html>`.
+
+### Step 5: IngressRoute, the way in from outside
+
+1. First see the problem. Your Services work inside the cluster. Do they work from your laptop?
+
+    ```bash
+    kubectl get service todo-app-frontend
+    ```
+
+    Copy the `CLUSTER-IP` (for example `172.20.15.80`) and open `http://<CLUSTER-IP>` in your browser.
+
+    ❌ **Expected result:** nothing loads. This IP exists only **inside** the cluster. Your laptop is outside.
+
+    **So we need a way in from outside.** The cluster has **one** public address for everyone: `<TRAINING_HOST>`.
+    A program in the cluster, **Traefik**, receives every request that comes there. It is already installed.
+    Your **IngressRoute** tells Traefik: "requests to `/<your-namespace>` go to my Service `todo-app-frontend`".
+
+    ```text
+    http://<TRAINING_HOST>/anna/  ->  Service todo-app-frontend in namespace anna  ->  anna's frontend Pod
+    http://<TRAINING_HOST>/max/   ->  Service todo-app-frontend in namespace max   ->  max's frontend Pod
+    ```
+
+    One more thing: the frontend doesn't know your namespace. It expects `/`, not `/anna/`.
+    The `Middleware` at the bottom of the file cuts `/<your-namespace>` off the URL before the request reaches your app.
+
+2. Open [`todo-app-ingress.yaml`](todo-app-ingress.yaml) and replace all placeholders:
+    - `<YOUR_NAMESPACE>` (2 times): your namespace name, e.g. `max-mustermann`
+    - the frontend **Service** name and **Service** port (not the container port!)
+
+3. Apply it:
+
+    ```bash
+    kubectl apply -f todo-app-ingress.yaml
+    kubectl get ingressroute,middleware
+    ```
+
+4. Open in your browser (the trainer tells you `<TRAINING_HOST>`):
+
+    ```text
+    http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
+    ```
+
+    > ⚠️ The **trailing slash `/`** at the end is important. Without it the page loads blank.
+
+    ✅ **Expected result:** the Todo app. **Add a few todos.** If that works, the full chain *Browser → Ingress → frontend → backend* is working! 🎉
+
+<details>
+<summary>🔧 Plan B: Ingress doesn't work? Use port-forward</summary>
+
+`port-forward` tunnels a port from your laptop directly to a Service. It's great for debugging:
+
+```bash
+kubectl port-forward service/todo-app-frontend 8080:80
 ```
 
-Each part decides one thing:
+Open <http://localhost:8080/> and stop with `Ctrl+C`.
 
-| Part | Decides | Configured in |
-|---|---|---|
-| IngressRoute | Which **Service** gets the request (by host name and path) | `match:` and `services:` |
-| Service | Which **Pods** get it (by labels) | `selector:` |
-| Service | Which **port** in the container | `targetPort:` |
-| Deployment | **How many** Pods there are to share the load | `replicas:` |
+</details>
 
-> The Ingress never talks to a container directly. It always goes through a Service.
+## 🎁 Bonus
 
-### What else can an Ingress do?
+<details>
+<summary>What else can an Ingress do? (for later, in real projects)</summary>
 
-In this training we only use the first row. The rest is good to know: you will see it in real projects.
+In this training we only use the path and `stripPrefix`.
 
 | What | Example | Where |
 |---|---|---|
@@ -172,136 +342,6 @@ spec:
 You use a Middleware by adding its name under `middlewares:` in the route, like `todo-app-strip-prefix` in this module.
 
 </details>
-
-## 🛠️ Steps
-
-> `cd 03-networking`
-
-### Step 1: Start from a known state
-
-This folder contains the result of module 2:
-
-```bash
-kubectl apply -f todo-app-deployment.yaml
-kubectl get pods
-```
-
-✅ **Expected result:** one `todo-app-frontend-...` and one `todo-app-backend-...` Pod, both `1/1 Running`.
-
-### Step 2: Backend Service
-
-1. Read [`todo-app-backend-service.yaml`](todo-app-backend-service.yaml), then create it:
-
-    ```bash
-    kubectl apply -f todo-app-backend-service.yaml
-    kubectl get services
-    ```
-
-2. Check that the Service actually found the backend Pod:
-
-    ```bash
-    kubectl describe service todo-app-backend
-    ```
-
-    ✅ **Expected result:** a line like `Endpoints: 10.42.0.15:8080`, which is the IP of your backend Pod.
-
-    > ❗ If `Endpoints` is **empty** (`<none>`), the `selector` doesn't match the Pod labels.
-    > This is the **#1 networking mistake** in Kubernetes. Compare with `kubectl get pods --show-labels`.
-
-3. Now the name `todo-app-backend` exists for real, so the frontend doesn't need the `hostAliases` trick anymore.
-   **Delete the whole `hostAliases:` block** from the frontend in `todo-app-deployment.yaml` and apply:
-
-    ```bash
-    kubectl apply -f todo-app-deployment.yaml
-    ```
-
-    <details>
-    <summary>🤔 Why does this matter?</summary>
-
-    With `hostAliases`, the name `todo-app-backend` pointed to `127.0.0.1`, which is the frontend Pod **itself**.
-    Since the split, the backend is no longer in that Pod, so API calls would go nowhere.
-    Without `hostAliases`, the name is resolved by the **cluster DNS** and points to the backend Service.
-
-    </details>
-
-4. Test it from **inside the frontend** Pod. `deploy/<name>` picks a Pod of that Deployment for you:
-
-    ```bash
-    kubectl exec -it deploy/todo-app-frontend -- sh
-    ```
-
-    Inside the container:
-
-    ```bash
-    nslookup todo-app-backend
-    curl http://todo-app-backend/api/info
-    exit
-    ```
-
-    ✅ **Expected result:** `nslookup` shows the Service IP, and `curl` returns `We <3 Kubernetes`.
-
-    > No port in the URL? HTTP uses port **80** by default, which is the Service `port`.
-
-### Step 3: Frontend Service
-
-1. Open [`todo-app-frontend-service.yaml`](todo-app-frontend-service.yaml) and replace the two placeholders.
-
-    <details>
-    <summary>💡 Hint</summary>
-
-    - `selector`: the labels of the **frontend** Pods. Look at the frontend Deployment or the backend Service file.
-    - `targetPort`: the `containerPort` of the frontend container.
-
-    </details>
-
-2. Create it and check the endpoints:
-
-    ```bash
-    kubectl apply -f todo-app-frontend-service.yaml
-    kubectl describe service todo-app-frontend
-    ```
-
-3. Test from **inside the backend** Pod this time:
-
-    ```bash
-    kubectl exec -it deploy/todo-app-backend -- curl -s http://todo-app-frontend
-    ```
-
-    ✅ **Expected result:** HTML output starting with `<!doctype html>`.
-
-### Step 4: IngressRoute, the way in from outside
-
-1. Open [`todo-app-ingress.yaml`](todo-app-ingress.yaml) and replace all placeholders:
-    - `<YOUR_NAMESPACE>` (2 times): your namespace name, e.g. `max-mustermann`
-    - the frontend **Service** name and **Service** port (not the container port!)
-
-2. Apply it:
-
-    ```bash
-    kubectl apply -f todo-app-ingress.yaml
-    kubectl get ingressroute,middleware
-    ```
-
-3. Open in your browser (the trainer tells you `<TRAINING_HOST>`):
-
-    ```text
-    http://<TRAINING_HOST>/<YOUR_NAMESPACE>/
-    ```
-
-    > ⚠️ The **trailing slash `/`** at the end is important. Without it the page loads blank.
-
-    ✅ **Expected result:** the Todo app. **Add a few todos.** If that works, the full chain *Browser → Ingress → frontend → backend* is working! 🎉
-
-<details>
-<summary>🔧 Plan B: Ingress doesn't work? Use port-forward</summary>
-
-`port-forward` tunnels a port from your laptop directly to a Service. It's great for debugging:
-
-```bash
-kubectl port-forward service/todo-app-frontend 8080:80
-```
-
-Open <http://localhost:8080/> and stop with `Ctrl+C`.
 
 </details>
 
