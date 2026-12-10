@@ -1,25 +1,19 @@
-# A Deployment keeps a given number of identical Pods running.
-# If a Pod dies, the Deployment creates a new one automatically.
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: todo-app
-spec:
-  # How many copies of the Pod should run
-  replicas: 1
-  # Which Pods belong to this Deployment? -> all Pods with these labels
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: todo-app
-      app.kubernetes.io/component: full-app
-  # The blueprint for every Pod this Deployment creates
-  template:
+apiVersion: apps/v1             # version of the Kubernetes format. For a Deployment it is always apps/v1
+kind: Deployment                # what you create. A Deployment keeps your Pods running: a Pod dies, it makes a new one
+metadata:                       # information about the Deployment
+  name: todo-app                # name of the Deployment. You choose it. Used in commands: kubectl get deployment todo-app
+spec:                           # what the Deployment should do
+  replicas: 1                   # how many copies of the Pod should run
+  selector:                     # which Pods belong to this Deployment
+    matchLabels:                # all Pods that have exactly these labels
+      app.kubernetes.io/name: todo-app          # key: app.kubernetes.io/name, value: todo-app
+      app.kubernetes.io/component: full-app     # which part of the app. full-app = frontend + backend in one Pod
+  template:                     # the blueprint for every Pod this Deployment creates
     metadata:
-      # Must match the selector above!
-      labels:
+      labels:                   # labels of each new Pod. Must be the same as matchLabels above, or you get an error
         app.kubernetes.io/name: todo-app
         app.kubernetes.io/component: full-app
-    spec:
+    spec:                       # the Pod spec: what runs in each Pod (same as in module 1)
       # TODO: paste the Pod "spec" from module 1 here
       #       (everything below "spec:" in 01-pods/todo-app-pod.yaml,
       #        i.e. "containers:" and "hostAliases:")
