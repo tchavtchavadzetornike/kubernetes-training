@@ -19,8 +19,12 @@ spec:                           # what the Deployment should do
           image: ikirakosyan/demo_frontend:0.8.0   # image to download and run. Format: user/name:version
           ports:
             - containerPort: 9080   # the frontend app listens on port 9080
-      hostAliases:              # the frontend only starts if the name "todo-app-backend" exists. This creates it
-        - ip: "127.0.0.1"       # 127.0.0.1 = the frontend Pod itself. The backend is NOT here, so calls to the backend fail. This only makes the frontend start. Module 3 fixes it with a Service
+          command:                  # only for this demo: the app calls the backend on port 80, but the backend listens on 8080
+            - sh                    # so we change the app's config to port 8080, then start the app as usual
+            - -c
+            - sed -i 's/server todo-app-backend /server todo-app-backend:8080 /' /etc/nginx/conf.d/default.conf && exec /usr/local/bin/docker-entrypoint.sh.d/10-replace-basehref
+      hostAliases:              # the name "todo-app-backend" = the IP below. The frontend calls the backend by this name
+        - ip: "127.0.0.1"       # REPLACE with the backend Pod IP (kubectl get pods -o wide). 127.0.0.1 = the frontend Pod itself, the backend is NOT here
           hostnames:
             - "todo-app-backend"
 ---                             # "---" starts the next object in the same file
