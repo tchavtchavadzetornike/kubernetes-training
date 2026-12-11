@@ -79,27 +79,94 @@ Warning  ProvisioningFailed  ... rpc error: code = InvalidArgument desc = Volume
 
 **3. `volumes` + `volumeMounts`: plug the disk in**
 
-A PVC alone does nothing. You must tell the Pod to **use** it, and the container **where** to put it:
+A PVC alone does nothing. It is only an order for a disk. You still have to say **which program** uses the disk, and **in which folder** that program sees it.
+
+First, two words:
+
+- **Pod** = the box Kubernetes runs, for example `todo-app-database-6947d7f5c9-9sflf`. It has an IP and can hold one or more programs.
+- **Container** = one program inside that box. Our database Pod has **one** container, named `postgres`: the PostgreSQL program.
+
+This is the **whole file** [`todo-app-database-deployment.yaml`](todo-app-database-deployment.yaml) after step 5, with the disk part marked:
 
 ```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-database                    # the Deployment for the database
 spec:
-  containers:
-    - name: postgres
-      volumeMounts:                          # CONTAINER: where do I see the disk?
-        - name: data                         #   the disk called "data" (from volumes below)
-          mountPath: /var/lib/postgresql/data   #   appears as this folder
-  volumes:                                   # POD: which disks does this Pod use?
-    - name: data                             #   I call it "data"
-      persistentVolumeClaim:
-        claimName: todo-app-database-data    #   it is the disk from this PVC
+  replicas: 1
+  strategy:
+    type: Recreate                           # stop the old database Pod before the new one starts (see step 5)
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database
+  template:                                  # ---- from here: what EACH database Pod looks like ----
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database
+    spec:                                    # the Pod (the box)
+      containers:                            # the programs in the box. Here only one:
+        - name: postgres                     # the container "postgres" = the PostgreSQL program
+          image: postgres:16
+          ports:
+            - containerPort: 5432            # PostgreSQL listens here. The backend connects to it
+          env:                               # user, password and database name, from the Secret
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-secret, key: POSTGRES_USERNAME}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-secret, key: POSTGRES_PASSWORD}
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-secret, key: POSTGRES_DATABASE_NAME}
+          volumeMounts:                      # (B) INSIDE the postgres container: where does PostgreSQL see the disk?
+            - name: data                     #     the disk called "data" -> defined in (A) below
+              mountPath: /var/lib/postgresql/data   #  shows up as this folder for PostgreSQL
+              subPath: postgres              #     use the sub-folder "postgres" on the disk (see step 5)
+      volumes:                               # (A) for the WHOLE Pod: which disks are attached to this box?
+        - name: data                         #     a name we choose, only used inside this file
+          persistentVolumeClaim:
+            claimName: todo-app-database-data   #  the disk comes from this PVC (todo-app-database-pvc.yaml)
 ```
 
-- **`volumes`** (Pod level): "this Pod uses the disk from PVC `todo-app-database-data`. Inside this file, I call it `data`."
-- **`volumeMounts`** (container level): "put the disk `data` at the folder `/var/lib/postgresql/data`."
-- **Why two parts?** A Pod can have several containers. The Pod gets the disk once, and each container decides **if** and **where** it sees it.
-- **Why this folder?** Because PostgreSQL stores its data there. The documentation of the `postgres` image says so.
+**Read it from the bottom up:**
 
-After this, when PostgreSQL writes into `/var/lib/postgresql/data`, the bytes really go to the AWS disk.
+1. **(A) `volumes`** is written under the Pod's `spec`, at the same level as `containers`. It says: "attach the disk from PVC `todo-app-database-data` to this Pod, and call it `data`." The disk is now **attached to the box**, but no program sees it yet.
+2. **(B) `volumeMounts`** is written **inside** the container `postgres`. It says: "inside the PostgreSQL program, show the disk `data` as the folder `/var/lib/postgresql/data`."
+3. The two parts are connected by the **name**: `name: data` in (A) and `name: data` in (B) must be the **same**. Otherwise Kubernetes refuses the file.
+
+**Why two parts, and not one?** A Pod can hold several programs. The disk is attached **once** to the box, and each program decides **if** and **where** it wants to see it. Our database Pod has only one program, so here it looks like double work.
+
+**Why this folder?** PostgreSQL always stores its data in `/var/lib/postgresql/data`. The documentation of the `postgres` image says so. If you mount the disk at another folder, PostgreSQL keeps writing into its usual folder, **inside** the container, and the data is lost again.
+
+**How your todo really travels, from the browser to the AWS disk:**
+
+```text
+1. Browser          "add todo: buy milk"
+                      |  HTTP
+                      v
+2. frontend Pod     container "frontend" (nginx) passes /api/... on
+                      |  HTTP to the Service todo-app-backend
+                      v
+3. backend Pod      container "backend" (Java) turns it into SQL:  INSERT INTO task ...
+                      |  SQL over the network to the Service todo-app-database, port 5432
+                      v
+4. database Pod     container "postgres" (PostgreSQL) saves the row in a file in
+                    /var/lib/postgresql/data/...             <- a normal folder, for PostgreSQL
+                      |  volumeMounts (B): this folder IS the disk "data"
+                      v
+5. the Pod's disk   volumes (A): "data" = PVC todo-app-database-data
+                      |  Bound
+                      v
+6. AWS              EBS disk pvc-6115160e-...  (1 GiB)      <- the bytes are stored here
+```
+
+Only the **database** Pod has a disk. The frontend and the backend have no disk and don't need one: they keep nothing, they only pass the todo on.
+
+So when the database container is replaced, steps 4 to 6 still point to the **same** AWS disk, and the new PostgreSQL finds the todos again.
 
 ### What happens on a restart now?
 
