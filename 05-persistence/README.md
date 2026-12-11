@@ -199,15 +199,30 @@ Kubernetes then **replaces** the database Pod: it deletes the Pod that is runnin
 
 Without a disk (step 3 of the exercise), the new Pod would find an **empty** folder, and the todos would be gone.
 
-### What survives what
+### What you will test in this module
 
-You will go step by step and test each one:
+You save **2 todos**, then you restart parts of the app, and you check: are the todos still there?
+You do this **3 times**. Each time the setup is better.
 
-| Step | Where are the todos? | Restart the backend | Restart the database |
-|---|---|---|---|
-| 1 | In the **backend's memory** | ❌ lost: the new backend has empty memory | (no database yet) |
-| 2–3 | In **PostgreSQL**, folder **inside** its container | ✅ kept: they are in the database | ❌ lost: the new database container has an empty folder |
-| 4–5 | In **PostgreSQL**, folder on the **PVC disk** | ✅ kept | ✅ kept: the new database gets the same disk |
+**Test 1 (exercise step 1): no database yet**
+
+- The backend keeps the todos only in its **memory** (RAM). Like a text editor where you never press "save".
+- You restart the backend: `kubectl rollout restart deployment todo-app-backend`. Kubernetes deletes the backend Pod and starts a new one. The new one starts with **empty** memory.
+- ❌ Result: the todos are **gone**.
+
+**Test 2 (exercise steps 2 and 3): a database, but no disk**
+
+- Now the backend saves the todos in **PostgreSQL**. PostgreSQL writes them into the folder `/var/lib/postgresql/data`. But this folder is **inside** the database container.
+- You restart the **backend**: ✅ the todos are still there. They are in the database, not in the backend.
+- You restart the **database**: `kubectl rollout restart deployment todo-app-database`. Kubernetes deletes the database Pod and starts a new one. The new container has an **empty** folder.
+- ❌ Result: the todos are **gone**. The app even shows error `500`, because the tables are gone too.
+
+**Test 3 (exercise steps 4 to 6): a database with a disk (PVC)**
+
+- Now the folder `/var/lib/postgresql/data` is on the **AWS disk**, not inside the container.
+- You restart the **backend**: ✅ the todos are still there.
+- You restart the **database**: the new database Pod gets the **same** disk back.
+- ✅ Result: the todos are **still there**. This is the goal of the module.
 
 ## 🛠️ Steps
 
