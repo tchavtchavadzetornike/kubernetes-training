@@ -1,0 +1,10 @@
+The todo app is installed.
+
+  Release:    {{ .Release.Name }}   (revision {{ .Release.Revision }})
+  Namespace:  {{ .Release.Namespace }}
+{{- if .Values.ingress.enabled }}
+  Open:       http://<TRAINING_HOST>/{{ .Release.Namespace }}/
+{{- end }}
+  Login:      {{ if .Values.frontend.auth.enabled }}on, user "{{ .Values.frontend.auth.username }}"{{ else }}off{{ end }}
+
+See your Pods:  kubectl get pods -l app.kubernetes.io/instance={{ .Release.Name }}

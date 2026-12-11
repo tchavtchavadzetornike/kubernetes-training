@@ -47,10 +47,13 @@ flowchart LR
 | 2 | [Deployments](02-deployments/README.md) | Self-healing, labels, splitting the app, scaling | 25 min |
 | 3 | [Networking](03-networking/README.md) | Services, cluster DNS, IngressRoute to open the app in your browser | 40 min |
 | 4 | [Configuration](04-configuration/README.md) | Environment variables, Secrets, base64 | 25 min |
+| ☁️ | [How our cluster was built](eks-setup/README.md) | AWS network, EKS, add-ons, Traefik, your namespace and rights. Start of day 2 | 25 min |
 | 5 | [Persistence](05-persistence/README.md) | Stateless vs. stateful, PostgreSQL, PersistentVolumeClaims | 40 min |
 | 6 | [StatefulSets](06-statefulsets/README.md) | Stable identities, `volumeClaimTemplates` | 25 min |
 | 7 | [Probes](07-probes/README.md) | Readiness & liveness probes (TCP, HTTP, command) | 30 min |
 | 8 | [Jobs & CronJobs](08-jobs/README.md) | Scheduled and one-off tasks | 20 min |
+| 9 | [Helm](09-helm/README.md) | Install the whole app with one command, values, upgrade, rollback | 50 min |
+| 10 | [Advanced Ingress & networking](10-advanced-ingress/README.md) | Full DNS names, other namespaces, host routing, Middlewares, traffic split | 50 min |
 
 Extra material:
 

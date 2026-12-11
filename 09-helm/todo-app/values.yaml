@@ -1,0 +1,17 @@
+# The settings of this chart. Every {{ .Values.something }} in templates/ is filled from here.
+# Don't change this file. Write your changes in your own file (../my-values.yaml) and use: -f my-values.yaml
+
+frontend:
+  image: ikirakosyan/demo_frontend:0.8.0   # image of the frontend
+  replicas: 1                              # how many frontend Pods
+  auth:
+    enabled: false                         # true = the app asks for a login
+    username: admin                        # login user (only used when enabled: true)
+    password: admin                        # login password (only used when enabled: true)
+
+backend:
+  image: ikirakosyan/demo_backend:0.3.0    # image of the backend
+  replicas: 1                              # how many backend Pods
+
+ingress:
+  enabled: true                            # true = create the IngressRoute: http://<TRAINING_HOST>/<your-namespace>/

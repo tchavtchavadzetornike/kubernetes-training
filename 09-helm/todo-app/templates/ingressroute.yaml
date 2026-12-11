@@ -1,0 +1,31 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/{{ .Release.Namespace }}`)   # .Release.Namespace = your namespace. Helm fills it in: no placeholder
+      middlewares:
+        - name: {{ .Release.Name }}-strip-prefix
+      services:
+        - kind: Service
+          name: {{ .Release.Name }}-frontend
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ .Release.Name }}-strip-prefix
+  labels:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  stripPrefix:
+    prefixes:
+      - /{{ .Release.Namespace }}
+{{- end }}

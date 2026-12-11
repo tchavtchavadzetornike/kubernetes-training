@@ -1,0 +1,6 @@
+apiVersion: v2                  # chart format of Helm 3 and newer. Always v2
+name: todo-app                  # name of the chart (the package)
+description: The todo app from this training (frontend + backend + IngressRoute)
+type: application               # an app you install. (The other type, "library", only holds helpers)
+version: 0.1.0                  # version of the CHART. Raise it when you change the chart
+appVersion: "0.8.0"             # version of the APP inside. Only information

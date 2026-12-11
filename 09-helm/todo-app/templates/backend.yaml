@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend         # release name + "-backend". "helm install todo-app" -> todo-app-backend
+  labels:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/instance: {{ .Release.Name }}   # which release this belongs to
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}  # from values.yaml: backend.replicas
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          image: {{ .Values.backend.image }}  # from values.yaml: backend.image
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-backend         # the frontend calls exactly this name: todo-app-backend
+  labels:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: backend
+  ports:
+    - port: 80
+      targetPort: 8080

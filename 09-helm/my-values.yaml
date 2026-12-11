@@ -1,0 +1,6 @@
+# Your own settings. Write only what you want to change.
+# Everything you don't write here comes from todo-app/values.yaml.
+# Use it with:  helm upgrade todo-app ./todo-app -f my-values.yaml
+
+frontend:
+  replicas: 1                   # step 5: change to 2

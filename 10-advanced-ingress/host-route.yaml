@@ -1,0 +1,33 @@
+# TODO: replace every <YOUR_NAMESPACE> with your namespace
+# Route by HOST NAME instead of path, with a login that Traefik checks (not the app).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: todo-app-host
+spec:
+  routes:
+    - kind: Rule
+      match: Host(`<YOUR_NAMESPACE>.training.local`)   # only requests for this host name. No path, so no stripPrefix needed
+      middlewares:
+        - name: todo-app-login                          # the Middleware below
+      services:
+        - kind: Service
+          name: todo-app-frontend
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: todo-app-login
+spec:
+  basicAuth:
+    secret: todo-app-login      # user and password come from this Secret
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-app-login
+type: kubernetes.io/basic-auth  # the Secret type for user + password. Traefik understands it
+stringData:
+  username: trainee
+  password: traefik123

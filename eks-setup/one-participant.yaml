@@ -1,0 +1,81 @@
+# What Terraform created for ONE participant, written as normal Kubernetes YAML.
+# Only to read. You can't apply it: you don't have the rights to create namespaces (and that's on purpose).
+apiVersion: v1
+kind: Namespace                 # 1. your own "folder" in the cluster
+metadata:
+  name: john-smith
+  labels:
+    training: "true"
+---
+apiVersion: v1
+kind: ResourceQuota             # 2. the maximum your namespace may use, in total
+metadata:
+  name: training
+  namespace: john-smith
+spec:
+  hard:
+    pods: "25"                  # at most 25 Pods
+    requests.cpu: "3"           # all Pods together may reserve 3 CPUs
+    requests.memory: 5Gi        # ... and 5 GiB memory
+    limits.memory: 12Gi
+    persistentvolumeclaims: "4" # at most 4 disks (module 5)
+    requests.storage: 8Gi       # all disks together: 8 GiB
+    services.loadbalancers: "0" # no own AWS load balancer: everyone uses Traefik
+    services.nodeports: "0"
+---
+apiVersion: v1
+kind: LimitRange                # 3. defaults for every container that sets no resources
+metadata:
+  name: training
+  namespace: john-smith
+spec:
+  limits:
+    - type: Container
+      defaultRequest:           # reserved for each container, if the YAML says nothing
+        cpu: 50m                # 50m = 5% of one CPU
+        memory: 256Mi
+      default:                  # the maximum for each container, if the YAML says nothing
+        memory: 1Gi
+---
+apiVersion: v1
+kind: ServiceAccount            # 4. "who you are" in the cluster. Your kubeconfig logs in as this account
+metadata:
+  name: student
+  namespace: john-smith
+---
+apiVersion: v1
+kind: Secret                    # 5. the token of the ServiceAccount. It is in your kubeconfig
+metadata:
+  name: student-token
+  namespace: john-smith
+  annotations:
+    kubernetes.io/service-account.name: student
+type: kubernetes.io/service-account-token   # Kubernetes fills in the token by itself
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding               # 6. what you are allowed to do: "admin", but only in your namespace
+metadata:
+  name: student-admin
+  namespace: john-smith
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin                   # built-in role: create, change, delete almost everything
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: john-smith
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding               # 7. extra right: IngressRoutes and Middlewares (they come from Traefik, "admin" doesn't include them)
+metadata:
+  name: student-traefik
+  namespace: john-smith
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: training-traefik-edit
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: john-smith

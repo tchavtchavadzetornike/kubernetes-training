@@ -170,7 +170,7 @@ kubectl delete job hello-now --ignore-not-found
 
 ## 🎉 You made it!
 
-Want to remove **everything** from your namespace? (Only do this at the very end!)
+Want to remove **everything** from your namespace? Module 9 starts with exactly this.
 
 ```bash
 kubectl delete deployment todo-app-frontend todo-app-backend todo-app-database --ignore-not-found
@@ -182,4 +182,4 @@ kubectl delete middleware todo-app-strip-prefix --ignore-not-found
 kubectl delete pvc todo-app-database-data data-todo-app-database-0 data-todo-app-database-1 --ignore-not-found
 ```
 
-⬅️ Back to the [overview](../README.md)
+➡️ Next: [Module 9: Helm](../09-helm/README.md)

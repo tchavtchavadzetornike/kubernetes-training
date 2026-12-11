@@ -1,0 +1,18 @@
+# Two Middlewares. They do nothing until a route uses them (api-route.yaml, steps 4 and 5).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: todo-app-headers
+spec:
+  headers:
+    customResponseHeaders:              # Traefik adds these headers to every answer
+      X-Served-By: traefik-training     # name: value. You see it with curl -i
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: todo-app-ratelimit
+spec:
+  rateLimit:
+    average: 2                  # 2 requests per second on average are allowed
+    burst: 4                    # short peaks up to 4 are OK. More -> 429 Too Many Requests
