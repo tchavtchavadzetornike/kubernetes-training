@@ -145,23 +145,31 @@ spec:
 **How your todo really travels, from the browser to the AWS disk:**
 
 ```text
-1. Browser          "add todo: buy milk"
-                      |  HTTP
-                      v
-2. frontend Pod     container "frontend" (nginx) passes /api/... on
-                      |  HTTP to the Service todo-app-backend
-                      v
-3. backend Pod      container "backend" (Java) turns it into SQL:  INSERT INTO task ...
-                      |  SQL over the network to the Service todo-app-database, port 5432
-                      v
-4. database Pod     container "postgres" (PostgreSQL) saves the row in a file in
-                    /var/lib/postgresql/data/...             <- a normal folder, for PostgreSQL
-                      |  volumeMounts (B): this folder IS the disk "data"
-                      v
-5. the Pod's disk   volumes (A): "data" = PVC todo-app-database-data
-                      |  Bound
-                      v
-6. AWS              EBS disk pvc-6115160e-...  (1 GiB)      <- the bytes are stored here
+1. Browser            "add todo: buy milk"
+                        |  HTTP
+                        v
+2. frontend Pod       container "frontend" (nginx) passes /api/... on
+                        |  HTTP to the Service todo-app-backend
+                        v
+3. backend Pod        container "backend" (Java) turns it into SQL:  INSERT INTO task ...
+                        |  SQL over the network to the Service todo-app-database, port 5432
+                        v
+4. database Pod       container "postgres" (PostgreSQL) writes the row into a file in
+                      /var/lib/postgresql/data/...               <- for PostgreSQL a normal folder
+                        |  volumeMounts (B): this folder is the disk "data"
+                        v
+5. volumes (A)        "data" = the disk of the PVC todo-app-database-data
+                        |
+                        v
+6. PVC                todo-app-database-data                     kind: PersistentVolumeClaim
+   (your order)       "1Gi, ReadWriteOnce", in your namespace     file: todo-app-database-pvc.yaml
+                        |  Bound: Kubernetes connected your order to a real disk
+                        v
+7. PV                 pvc-6115160e-...                           kind: PersistentVolume
+   (the real disk)    created by Kubernetes (StorageClass gp3). Belongs to the cluster, you can't see it
+                        |
+                        v
+8. AWS                EBS disk, 1 GiB, in the Frankfurt data center   <- the bytes are stored here
 ```
 
 Only the **database** Pod has a disk. The frontend and the backend have no disk and don't need one: they keep nothing, they only pass the todo on.
