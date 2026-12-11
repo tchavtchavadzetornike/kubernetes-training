@@ -9,31 +9,56 @@
 
 ## 📖 Concept
 
-"Running" only means *the process has started*. It doesn't mean the app actually works.
-**Probes** let Kubernetes check that for real:
+### The problem: "Running" doesn't mean "working"
 
-| Probe | Question it answers | When it fails, Kubernetes… |
-|---|---|---|
-| **startupProbe** | "Has the app finished starting?" | …waits. Other probes only begin once this one succeeds |
-| **readinessProbe** | "Can this Pod handle traffic **right now**?" | …removes the Pod from the Service. **No restart** |
-| **livenessProbe** | "Is the process still healthy, or stuck?" | …**restarts** the container |
+Kubernetes only knows if the **program in the container has started**. It doesn't know if the app really **works**. Without probes, two things go wrong in our todo app:
 
-```mermaid
-flowchart LR
-    S[Service] -->|only Ready Pods| P1[Pod ✅ ready]
-    S -.x|removed from endpoints| P2[Pod ❌ not ready]
-    K[kubelet] -->|liveness fails 3x| R[🔄 restart container]
+**Problem 1: users get errors during every update.**
+
+```text
+kubectl apply (new version)
+  -> new frontend Pod starts, the container is "Running"
+  -> Kubernetes sends users to it AT ONCE
+  -> but nginx needs a moment to start and open port 9080
+  -> users get errors for a few seconds
 ```
 
-How a probe checks:
+Even worse: if the new version is broken (for example a wrong port), Kubernetes stops the old, working Pod anyway, and **the app is down**.
 
-| Type | Succeeds when… | We use it for |
+**Problem 2: a stuck app is never fixed.**
+
+```text
+the backend program still runs, but it hangs (stuck, out of memory, endless loop...)
+  -> the container is still "Running"
+  -> Kubernetes sees nothing wrong, does nothing
+  -> users get errors until somebody notices and restarts it by hand
+```
+
+**The solution: probes.** A probe is a small check that Kubernetes runs again and again, for example every 5 seconds: "is port 9080 open?" or "does `/api/info` answer?".
+
+| Probe | Question | If the answer is NO, Kubernetes... | Solves |
+|---|---|---|---|
+| **readinessProbe** | "Can this Pod take users **right now**?" | sends **no users** to this Pod. Does **not** restart it. During an update, keeps the **old** Pod running | Problem 1 |
+| **livenessProbe** | "Is the app still OK, or stuck?" | **restarts** the container (after 3 failed checks in a row) | Problem 2 |
+| **startupProbe** | "Has the app finished starting?" | waits. The other two probes start only after this one says yes | slow apps (Java) are not killed while they start |
+
+> Readiness = "should users come here?" Liveness = "should Kubernetes restart it?"
+
+**How a probe checks** (one of these three):
+
+| Check | OK when... | We use it for |
 |---|---|---|
-| `tcpSocket` | the port accepts a connection | frontend (`9080`) |
-| `httpGet` | the response status is 200–399 | backend (`/api/...` on `8080`) |
-| `exec` | the command exits with code `0` | database (`pg_isready`) |
+| `tcpSocket` | Kubernetes can open a connection to the port | frontend: port `9080` |
+| `httpGet` | the URL answers with a status between 200 and 399 | backend: `/api/info`, `/api/task` |
+| `exec` | a command in the container ends with exit code `0` | database: `pg_isready` |
 
-Timing fields: `initialDelaySeconds` (wait before the first check), `periodSeconds` (how often), `failureThreshold` (how many failures in a row count as "failed", default `3`).
+**The timing:**
+
+| Field | Means | Default |
+|---|---|---|
+| `initialDelaySeconds` | wait this long after start before the first check | 0 |
+| `periodSeconds` | check every ... seconds | 10 |
+| `failureThreshold` | how many failed checks **in a row** count as "failed" | 3 |
 
 ## 🛠️ Steps
 
@@ -73,6 +98,15 @@ kubectl get pods
                 initialDelaySeconds: 10       # wait 10 seconds after start before the first check
                 periodSeconds: 10
     ```
+
+    **Why the frontend needs these two:**
+
+    - **`readinessProbe`**: Kubernetes tries to connect to port `9080` every 5 seconds.
+      Only when nginx answers there, the Pod gets users. So during an update, users are never sent to a frontend that isn't ready yet.
+      And if the new version is broken, it never becomes ready, so Kubernetes **keeps the old Pod running**: your app stays online. You test this in 3.
+    - **`livenessProbe`**: Kubernetes also tries port `9080`, every 10 seconds, starting 10 seconds after the start (nginx needs a moment).
+      If nginx stops answering 3 times in a row, Kubernetes **restarts** the container by itself. Nobody has to notice it first. You test this in 5.
+    - Why `tcpSocket`? nginx has no special health page. "Port 9080 is open" is a good enough sign that nginx works.
 
     `readinessProbe:` and `livenessProbe:` have the same indentation as `ports:` and `resources:`.
 
