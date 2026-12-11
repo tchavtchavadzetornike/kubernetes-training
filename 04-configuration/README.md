@@ -242,7 +242,7 @@ A **ConfigMap** is like a Secret, but for normal settings: plain text, no base64
     ```bash
     kubectl apply -f todo-app-config.yaml
     kubectl apply -f todo-app-deployment-configmap.yaml
-    kubectl exec deploy/todo-app-frontend -- env | grep TODO
+    kubectl exec deploy/todo-app-frontend -- env | grep -E "TODO_APP_(AUTH|SECURITY)"
     ```
 
     ✅ **Expected result:** 4 variables: `TODO_APP_AUTH`, `TODO_APP_SECURITY_ENABLED`, `TODO_APP_AUTH_USERNAME`, `TODO_APP_AUTH_PASSWORD`.
