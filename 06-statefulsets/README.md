@@ -190,109 +190,9 @@ kubectl rollout restart deployment todo-app-backend
 kubectl delete pvc data-todo-app-database-1
 ```
 
-## Replication by hand: see how it works
-
-With `replicas: 2` you got **two separate, empty** databases. Now you build what you really want:
-
-- **one main database (primary)**: `todo-app-database-0`. The backend writes **only** here.
-- **two copies (replicas)**: `todo-app-database-replica-0` and `-1`. Every write on the primary is **copied to them automatically**, within a second. They can only be **read**, not written.
-
-> Kubernetes doesn't copy any data. **PostgreSQL itself** does it ("streaming replication"). Kubernetes only runs the Pods and gives each one its own disk.
-
-```text
-backend --writes--> Service todo-app-database ---------> todo-app-database-0          (primary, read + write)
-                                                               |  every change is sent on
-                                                               v
-                    Service todo-app-database-replicas -> todo-app-database-replica-0  (copy, read only)
-                                                          todo-app-database-replica-1  (copy, read only)
-```
-
-The files are in [`replication-by-hand/`](replication-by-hand/).
-
-**Before you start:**
-
-- Your database must run with **1** Pod: `kubectl scale statefulset todo-app-database --replicas=1`
-- The replicas need **2 new disks**. Your namespace allows only **4 PVCs**. Delete the leftovers first: step 5 above (`data-todo-app-database-1`), and `todo-app-database-data` from module 5 if it still exists. Check with `kubectl get pvc`.
-
-1. **Allow copying on the primary.** Create a user for the replicas, allow it to copy, and reload the settings:
-
-    ```bash
-    kubectl exec todo-app-database-0 -- psql -U postgres -c "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'replicator-pw';"
-    kubectl exec todo-app-database-0 -- sh -c "echo 'host replication replicator all scram-sha-256' >> /var/lib/postgresql/data/pg_hba.conf"
-    kubectl exec todo-app-database-0 -- psql -U postgres -c "SELECT pg_reload_conf();"
-    ```
-
-    ✅ **Expected result:** `CREATE ROLE`, then nothing, then `t` (= true).
-
-    > `pg_hba.conf` is PostgreSQL's list of "who may connect, and how". The new line says: the user `replicator` may copy (`replication`) from any address, with a password.
-
-2. **Start the 2 replicas:**
-
-    ```bash
-    kubectl apply -f replication-by-hand/replication-secret.yaml
-    kubectl apply -f replication-by-hand/database-replicas.yaml
-    kubectl rollout status statefulset todo-app-database-replica
-    kubectl get pods,pvc
-    ```
-
-    ✅ **Expected result:** `todo-app-database-replica-0` and `-1` are `Running`, each with its own PVC.
-
-    What happens when a replica starts (read `database-replicas.yaml`):
-    - The **init container** `copy-from-primary` runs first. It copies the whole database from the primary with `pg_basebackup`. `-R` writes a small file that says "you are a copy, follow the primary".
-    - Then PostgreSQL starts, sees that file, and starts as a **read-only copy** that receives every new change.
-
-3. **Check that they copy:**
-
-    ```bash
-    kubectl logs todo-app-database-replica-0 -c postgres | grep -E "standby|streaming"
-    kubectl exec todo-app-database-0 -- psql -U postgres -c "SELECT client_addr, state FROM pg_stat_replication;"
-    ```
-
-    ✅ **Expected result** (real output from our cluster):
-
-    ```text
-    LOG:  entering standby mode
-    LOG:  started streaming WAL from primary at 0/3000000 on timeline 1
-
-     client_addr  |   state
-    --------------+-----------
-     10.60.137.115 | streaming          <- replica-0
-     10.60.173.5   | streaming          <- replica-1
-    ```
-
-4. **The proof: write on the primary, read on a copy.** Add a todo in the browser. Then read it directly from the replicas:
-
-    ```bash
-    kubectl exec todo-app-database-replica-0 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
-    kubectl exec todo-app-database-replica-1 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
-    ```
-
-    ✅ **Expected result:** your new todo is in **both** copies, although the backend only wrote to the primary.
-
-5. **A copy can't be written:**
-
-    ```bash
-    kubectl exec todo-app-database-replica-0 -c postgres -- psql -U postgres -d kubernetestraining -c "INSERT INTO task (id, name) VALUES (999, 'x');"
-    ```
-
-    ✅ **Expected result:** `ERROR:  cannot execute INSERT in a read-only transaction`
-
-**Good to know:**
-
-- **No automatic switch.** If the primary dies, the copies keep the data, but they stay read-only. Nobody makes a copy the new primary. In real projects, a tool called an **operator** does that for you, for example [CloudNativePG](https://cloudnative-pg.io/) for PostgreSQL.
-- **Reading from the copies** only helps if the app sends its reads to `todo-app-database-replicas`. Our todo app always uses one address, so it uses only the primary.
-- Why `component: database-replica` and not `database`? The Service `todo-app-database` finds Pods with `component: database`. The backend must write **only** to the primary, never to a read-only copy.
-
-**Clean up:**
-
-```bash
-kubectl delete -f replication-by-hand/database-replicas.yaml -f replication-by-hand/replication-secret.yaml
-kubectl delete pvc data-todo-app-database-replica-0 data-todo-app-database-replica-1
-```
-
 ## How to scale PostgreSQL with replication (the real way)
 
-The setup above works, but it has big problems: if `todo-app-database-0` dies, nothing switches over, and the setup has manual steps. In real projects, you use an **operator**: a program in the cluster that knows how to run PostgreSQL. The standard one is **[CloudNativePG](https://cloudnative-pg.io/)**.
+A StatefulSet alone does **not** copy data between its Pods (see step 3). To get copies with the same data, you use an **operator**: a program in the cluster that knows how to run PostgreSQL and sets up the copying for you. The standard one is **[CloudNativePG](https://cloudnative-pg.io/)**.
 
 You only write **how many instances** you want. The operator does the rest:
 
@@ -417,7 +317,6 @@ Every write gets a little slower, but no write is lost when the primary dies.
 |---|---|
 | Real project on AWS | **Amazon RDS / Aurora**: AWS runs the database, the copies and the switch-over for you |
 | Database must run inside Kubernetes | **CloudNativePG** (this section) |
-| Learning how replication works | the setup by hand, above |
 | One database, no copies | the StatefulSet from this module, with `replicas: 1` |
 
 > Never `replicas: 3` on a plain PostgreSQL StatefulSet: that gives you 3 separate, empty databases, not copies.
