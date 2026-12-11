@@ -14,7 +14,7 @@ spec:
   # Step 3: remove "# " at the start of the next 2 lines
   # successfulJobsHistoryLimit: 1   # keep only the last successful Job (default: 3)
   # failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
-  # Step 4: remove "# " at the start of the next 1 lines
+  # Step 4: remove "# " at the start of the next line
   # concurrencyPolicy: Forbid       # don't start a new run while the old one is still running
   jobTemplate:
     spec:
