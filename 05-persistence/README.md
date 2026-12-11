@@ -156,9 +156,18 @@ spec:
                         v
 4. database Pod       container "postgres" (PostgreSQL) writes the row into a file in
                       /var/lib/postgresql/data/...               <- for PostgreSQL a normal folder
-                        |  volumeMounts (B): this folder is the disk "data"
+                        |
+                        |  volumeMounts (B), written inside the container "postgres":
+                        |    "/var/lib/postgresql/data is not a normal folder anymore.
+                        |     It is a door to the disk with the nickname data."
+                        |  PostgreSQL doesn't notice anything. It writes into its folder as always,
+                        |  but every file it writes there really lands on that disk.
                         v
-5. volumes (A)        "data" = the disk of the PVC todo-app-database-data
+5. volumes (A)        written in the Pod, next to "containers":
+                        "the disk with the nickname data = the disk ordered by the PVC
+                         todo-app-database-data"
+                      "data" is only a nickname inside this YAML file. Its only job: connect (B) to (A).
+                      (B) says WHERE the disk appears, (A) says WHICH disk it is.
                         |
                         v
 6. PVC                todo-app-database-data                     kind: PersistentVolumeClaim
