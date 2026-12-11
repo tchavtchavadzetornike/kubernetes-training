@@ -315,6 +315,24 @@ helm upgrade --install cnpg cnpg/cloudnative-pg --namespace cnpg-system --create
 
 **Step 2: create the database with 3 instances**
 
+The folder [`postgres-operator/`](postgres-operator/) has **two** files:
+
+| File | What it is |
+|---|---|
+| `todo-db.yaml` | **the database**. Not a Deployment, not a StatefulSet: an order to the operator, "PostgreSQL with 3 instances" |
+| `todo-app-deployment.yaml` | **not the database**: the app (frontend + backend), the same as in module 5. Only 3 lines in the backend are different (step 3) |
+
+```text
+YOU write (todo-db.yaml):              the OPERATOR creates from it:
+  kind: Cluster                          Pods       todo-db-1, todo-db-2, todo-db-3
+  instances: 3                           disks      one PVC per Pod
+                                         Services   todo-db-rw (write), todo-db-ro (read)
+                                         Secret     todo-db-app (user, password, address)
+                                         replication between the 3, and the switch if the primary dies
+```
+
+So for the database you write **no** Deployment, StatefulSet, Service, PVC or Secret anymore. Only this:
+
 [`postgres-operator/todo-db.yaml`](postgres-operator/todo-db.yaml):
 
 ```yaml
@@ -323,9 +341,9 @@ kind: Cluster                     # not a StatefulSet: a new object type that co
 metadata:
   name: todo-db
 spec:
-  instances: 3                    # 1 primary + 2 copies with the same data. Change it to scale
+  instances: 3                    # 1 primary + 2 copies. Change this number to scale
   storage:
-    size: 1Gi                     # each instance gets its own disk (PVC)
+    size: 1Gi                     # each instance gets its own disk of 1 GiB
   bootstrap:
     initdb:
       database: kubernetestraining   # the database the backend uses
@@ -348,7 +366,7 @@ todo-db-app                        Secret: user, password and the full address (
 
 **Step 3: connect the backend to the primary**
 
-[`postgres-operator/todo-app-deployment.yaml`](postgres-operator/todo-app-deployment.yaml) is the app from module 5, but the backend takes its settings from the Secret `todo-db-app`:
+[`postgres-operator/todo-app-deployment.yaml`](postgres-operator/todo-app-deployment.yaml) is **the app, not the database**: frontend + backend, exactly as in module 5. Only these lines in the backend are different. They take the address, user and password from the Secret `todo-db-app` that the operator created:
 
 ```yaml
           env:

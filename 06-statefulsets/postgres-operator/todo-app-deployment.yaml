@@ -1,4 +1,6 @@
-# The backend, connected to the PostgreSQL cluster "todo-db" from the operator.
+# NOT the database. This is the app (frontend + backend), the same as in module 5.
+# Only difference: the backend gets the database address, user and password from the
+# Secret "todo-db-app" created by the operator (see the 3 env entries of the backend).
 # Note: the login from module 4 is switched OFF again here, to keep testing simple.
 apiVersion: apps/v1
 kind: Deployment

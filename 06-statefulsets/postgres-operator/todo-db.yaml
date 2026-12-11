@@ -1,20 +1,20 @@
-# PostgreSQL with replication, managed by the CloudNativePG operator.
+# THE DATABASE. This is the only database file you write.
+# It is NOT a Deployment and NOT a StatefulSet: it is an order to the CloudNativePG operator.
+# From these lines the operator creates by itself:
+#   - 3 database Pods: todo-db-1, -2, -3 (one primary, two copies with the same data)
+#   - one disk (PVC) for each Pod
+#   - Services: todo-db-rw (writes, always the primary) and todo-db-ro (reads, the copies)
+#   - Secret todo-db-app: user, password and address for the backend
 # The operator must be installed in the cluster first (an admin does that once).
 apiVersion: postgresql.cnpg.io/v1
-kind: Cluster                     # not a StatefulSet: a new object type that comes from the operator
+kind: Cluster                     # a new object type that comes from the operator
 metadata:
   name: todo-db
 spec:
-  instances: 3                    # 1 primary + 2 copies with the same data. Change it to scale
+  instances: 3                    # 1 primary + 2 copies. Change this number to scale
   storage:
-    size: 1Gi                     # each instance gets its own disk (PVC)
+    size: 1Gi                     # each instance gets its own disk of 1 GiB
   bootstrap:
     initdb:
       database: kubernetestraining   # the database the backend uses
       owner: app                     # the user the backend logs in with
-  # Optional: wait until at least 1 copy has every write before saying "saved".
-  # Safer (no data lost if the primary dies), but every write is a bit slower.
-  # postgresql:
-  #   synchronous:
-  #     method: any
-  #     number: 1
