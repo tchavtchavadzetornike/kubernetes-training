@@ -54,6 +54,29 @@ PostgreSQL writes to  /var/lib/postgresql/data          <- a folder in the conta
 - **What happens:** Kubernetes creates a matching disk (PV) and connects it to your PVC. The status goes from `Pending` to **`Bound`**.
 - **Important:** the PVC **keeps the disk for you**, even when no Pod is running. Delete the PVC, and the disk and your data are deleted too.
 
+**`accessModes`: who may use the disk at the same time?**
+
+In the PVC you write `accessModes: [ReadWriteOnce]`. It says **how many servers (nodes)** may use the disk, and if they may **write**:
+
+| Mode | Short | Means | Like... | Which disks can do it |
+|---|---|---|---|---|
+| `ReadWriteOnce` | RWO | read + write, but from **one node** at a time. Several Pods **on that node** may use it | a USB stick: plugged into one laptop | AWS EBS (**ours**), Azure Disk, Google PD |
+| `ReadWriteOncePod` | RWOP | read + write, but only **one Pod** in the whole cluster | a USB stick for one program only | AWS EBS, newer disks |
+| `ReadOnlyMany` | ROX | **read only**, from many nodes | a DVD everyone can read | NFS, CephFS |
+| `ReadWriteMany` | RWX | read + write, from **many nodes** at the same time | a shared network folder | AWS EFS, NFS, Azure Files |
+
+Our cluster only has AWS EBS disks (StorageClass `gp3`), so only **RWO** (and RWOP) work. A database needs only one writer anyway, so RWO is right.
+
+Real test on our cluster: a PVC with `ReadWriteMany` never gets a disk:
+
+```text
+$ kubectl get pvc rwx-test
+NAME       STATUS    STORAGECLASS
+rwx-test   Pending   gp3
+$ kubectl describe pvc rwx-test
+Warning  ProvisioningFailed  ... rpc error: code = InvalidArgument desc = Volume capabilities not supported
+```
+
 **3. `volumes` + `volumeMounts`: plug the disk in**
 
 A PVC alone does nothing. You must tell the Pod to **use** it, and the container **where** to put it:

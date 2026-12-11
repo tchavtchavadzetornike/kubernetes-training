@@ -7,7 +7,7 @@ metadata:
   name: todo-app-database-data
 spec:
   accessModes:
-    - ReadWriteOnce        # one node at a time may mount it read-write
+    - ReadWriteOnce        # RWO = read + write, but only from ONE node (server) at a time. Our AWS disks can only do this. Other modes: README
   resources:
     requests:
       storage: 1Gi

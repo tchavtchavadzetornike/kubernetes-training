@@ -21,6 +21,13 @@ spec:
           image: ikirakosyan/demo_frontend:0.8.0
           ports:
             - containerPort: 9080
+          resources:                # how much CPU and memory this container gets (step 5)
+            requests:               # RESERVED: the Pod only goes to a node that still has this much free
+              cpu: 50m              # 50m = 0.05 CPU = 5% of one CPU
+              memory: 32Mi          # we measured about 5Mi. Mi = mebibyte (about 1 MB)
+            limits:                 # MAXIMUM: the container can never use more
+              cpu: 200m             # wants more CPU -> it gets slower (throttled), not stopped
+              memory: 128Mi         # wants more memory -> it is killed and restarted (OOMKilled)
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,6 +50,13 @@ spec:
           image: ikirakosyan/demo_backend:0.3.0
           ports:
             - containerPort: 8080
+          resources:                # how much CPU and memory this container gets (step 5)
+            requests:               # RESERVED: the Pod only goes to a node that still has this much free
+              cpu: 100m             # 100m = 10% of one CPU
+              memory: 512Mi         # Java: we measured about 460Mi
+            limits:                 # MAXIMUM: the container can never use more
+              cpu: "1"              # 1 = one full CPU. Java needs CPU to start fast
+              memory: 1Gi           # more than 1Gi -> killed and restarted (OOMKilled)
           env:
             - name: DB_URI
               valueFrom:

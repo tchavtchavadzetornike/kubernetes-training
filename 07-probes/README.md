@@ -5,6 +5,7 @@
 - Tell Kubernetes how to check if a container is **ready** and **alive**
 - Use all three probe types: **TCP** (frontend), **HTTP** (backend), **command** (database)
 - Break probes on purpose and watch how Kubernetes reacts
+- Give each container **requests** and **limits** for CPU and memory, and see what happens when they are wrong
 
 ## 📖 Concept
 
@@ -218,6 +219,107 @@ PostgreSQL has a tool, `pg_isready`, that exits with `0` when the database accep
     > If the backend stays `0/1` for more than a minute, it didn't reconnect to the database by itself.
     > Restart it with `kubectl rollout restart deployment todo-app-backend`.
 
+### Step 5: Resources: requests and limits
+
+Your files already have a `resources:` block for each container. Here is what it means.
+
+**Two numbers per container:**
+
+| | `requests` | `limits` |
+|---|---|---|
+| **Means** | What the container gets **for sure**. Kubernetes **reserves** it | The **maximum**. The container can never use more |
+| **Used by** | the **scheduler**: it puts the Pod only on a node that still has this much free | the **node**: it stops the container from using more |
+| **Too small** | the node may be too full, the app gets slow | CPU: the app gets **slower** (throttled). Memory: the container is **killed** (`OOMKilled`) and restarted |
+| **Too big** | the Pod finds **no node** with that much free: stays `Pending` | wasted: nobody else can plan with it |
+
+> Think of a restaurant. **requests** = the table you reserve: it's yours, even if you don't use all chairs. **limits** = the maximum the kitchen gives you.
+
+**The units:**
+
+| Write | Means |
+|---|---|
+| `cpu: "1"` | one full CPU (one core) |
+| `cpu: 100m` | 100 **milli**-CPU = 0.1 CPU = 10% of one CPU |
+| `memory: 512Mi` | 512 mebibytes (about 537 MB) |
+| `memory: 1Gi` | 1 gibibyte = 1024Mi |
+
+**How we chose the values:** we measured what each part really uses on our cluster, and added room:
+
+| Container | Really uses | requests | limits |
+|---|---|---|---|
+| frontend (nginx) | about 5Mi | `50m` CPU, `32Mi` | `200m` CPU, `128Mi` |
+| backend (Java) | about 460Mi | `100m` CPU, `512Mi` | `1` CPU, `1Gi` |
+| database (PostgreSQL) | about 45Mi | `100m` CPU, `128Mi` | `500m` CPU, `512Mi` |
+
+> **No `resources:` at all?** Then our cluster adds defaults (a `LimitRange`): requests `50m` / `256Mi`, limit `1Gi`. That's what your Pods had until now.
+> **The rule:** `requests` must be **less than or equal to** `limits`. Otherwise `kubectl apply` refuses: `must be less than or equal to memory limit`.
+
+1. Check that your containers have their values:
+
+    ```bash
+    kubectl describe pod -l app.kubernetes.io/component=backend | grep -A5 "Limits:"
+    kubectl describe resourcequota training
+    ```
+
+    ✅ **Expected result:**
+
+    ```text
+        Limits:
+          cpu:     1
+          memory:  1Gi
+        Requests:
+          cpu:      100m
+          memory:   512Mi
+    ```
+
+    And in the quota, `requests.memory` is about `672Mi` = 512 + 128 + 32 for the 3 containers.
+
+2. 🧪 **Too little memory:** in `todo-app-deployment.yaml`, set the **backend** to `requests: memory: 128Mi` and `limits: memory: 200Mi`. Apply and wait about a minute:
+
+    ```bash
+    kubectl apply -f todo-app-deployment.yaml
+    kubectl get pods -l app.kubernetes.io/component=backend
+    kubectl describe pod -l app.kubernetes.io/component=backend | grep -A3 "Last State:"
+    ```
+
+    ✅ **Expected result** (real output from our cluster):
+
+    ```text
+    todo-app-backend-57c684bbd4-r856j   0/1   CrashLoopBackOff   3 (15s ago)
+        Last State:     Terminated
+          Reason:       OOMKilled
+          Exit Code:    137
+    ```
+
+    Java needs about 460Mi. At 200Mi the node **kills** it (`OOMKilled` = Out Of Memory Killed), Kubernetes starts it again, it gets killed again...
+    The old backend Pod keeps running, so the app still works.
+
+3. 🧪 **Too big a request:** set the **frontend** to `cpu: "2"` in **both** `requests` and `limits`. Apply and look:
+
+    ```bash
+    kubectl apply -f todo-app-deployment.yaml
+    kubectl get pods -l app.kubernetes.io/component=frontend
+    kubectl describe pod -l app.kubernetes.io/component=frontend | grep FailedScheduling
+    ```
+
+    ✅ **Expected result** (real output):
+
+    ```text
+    todo-app-frontend-69d6bcf86b-pdwrz   0/1   Pending
+    Warning  FailedScheduling  0/2 nodes are available: 2 Insufficient cpu.
+    ```
+
+    Our nodes have 2 CPUs each, and other Pods already reserve some. No node has 2 CPUs **free**, so the Pod waits forever.
+
+4. Put the original values back (frontend: `cpu: 50m` / `200m`, backend: `memory: 512Mi` / `1Gi`) and apply:
+
+    ```bash
+    kubectl apply -f todo-app-deployment.yaml
+    kubectl get pods
+    ```
+
+    ✅ **Expected result:** all Pods `1/1 Running` again.
+
 ## 🏁 Checkpoint
 
 ```bash
@@ -226,16 +328,20 @@ kubectl get pods
 
 - [ ] All Pods `1/1 Running`, with no restarts that keep counting up
 - [ ] Frontend: TCP probes · Backend: HTTP probes · Database: exec probes
+- [ ] Every container has `requests` and `limits`. You saw `OOMKilled` and `Pending`
 
 ## 🤔 Questions
 
 1. Readiness fails. What does Kubernetes do? And when liveness fails?
 2. Why is it dangerous to check the database in the backend's **liveness** probe?
 3. What's the purpose of a `startupProbe`?
+4. What is the difference between `requests` and `limits`?
+5. A container uses more memory than its limit. What happens? And more CPU than its limit?
 
 ## 📚 Links
 
 - [Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
 - [Configure probes (tutorial)](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
+- [Resource requests and limits](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)
 
 ➡️ Next: [Module 8: Jobs & CronJobs](../08-jobs/README.md)

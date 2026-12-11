@@ -56,6 +56,13 @@ spec:
           image: postgres:16
           ports:
             - containerPort: 5432
+          resources:                # how much CPU and memory this container gets (step 5)
+            requests:               # RESERVED: the Pod only goes to a node that still has this much free
+              cpu: 100m             # 100m = 10% of one CPU
+              memory: 128Mi         # we measured about 45Mi
+            limits:                 # MAXIMUM: the container can never use more
+              cpu: 500m             # half a CPU
+              memory: 512Mi         # more than 512Mi -> killed and restarted (OOMKilled)
           env:
             - name: POSTGRES_USER
               valueFrom:
@@ -80,7 +87,7 @@ spec:
     - metadata:
         name: data
       spec:
-        accessModes: ["ReadWriteOnce"]
+        accessModes: ["ReadWriteOnce"]   # read + write from ONE node at a time (see module 5 README)
         resources:
           requests:
             storage: 1Gi
