@@ -63,13 +63,27 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
     kubectl exec deploy/todo-app-frontend -- nslookup todo-app-backend
     ```
 
-    ✅ **Expected result:** a line `Address 1: 172.20.x.x todo-app-backend.<YOUR_NAMESPACE>.svc.cluster.local`. (Ignore the line `can't resolve '(null)'`.)
+    ✅ **Expected result** (real output, namespace `john-smith`):
+
+    ```text
+    nslookup: can't resolve '(null)': Name does not resolve      <- ignore this line, it is a small bug of nslookup
+    Name:      todo-app-backend                                    <- the name you asked for
+    Address 1: 172.20.95.89 todo-app-backend.john-smith.svc.cluster.local
+               ^^^^^^^^^^^^ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               the IP        the full name
+    ```
+
+    **What this tells you:**
+    - `172.20.95.89` is the IP of the **Service** `todo-app-backend`, not of a Pod. Compare it with `kubectl get service todo-app-backend`: same IP. It never changes, even when the backend Pod is replaced.
+    - `todo-app-backend.john-smith.svc.cluster.local` is the **full name** of the Service. It is made of 3 parts:
 
     | Part | Meaning |
     |---|---|
     | `todo-app-backend` | the Service name |
-    | `<YOUR_NAMESPACE>` | the namespace |
+    | `john-smith` | the namespace |
     | `svc.cluster.local` | "a Service in this cluster" |
+
+    So when the frontend calls `http://todo-app-backend`, the cluster DNS turns that name into `172.20.95.89`, and the Service sends it on to the backend Pod.
 
 2. **This shows why the short name works.** It prints the DNS settings of the container:
 
@@ -77,8 +91,20 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
     kubectl exec deploy/todo-app-frontend -- cat /etc/resolv.conf
     ```
 
-    ✅ **Expected result:** a line starting with `search <YOUR_NAMESPACE>.svc.cluster.local svc.cluster.local cluster.local`.
-    When you write only `todo-app-backend`, the container tries these endings one by one. The first one gives `todo-app-backend.<YOUR_NAMESPACE>.svc.cluster.local`.
+    ✅ **Expected result** (real output):
+
+    ```text
+    search john-smith.svc.cluster.local svc.cluster.local cluster.local eu-central-1.compute.internal
+    nameserver 172.20.0.10
+    options ndots:5
+    ```
+
+    **What this tells you:**
+    - `nameserver 172.20.0.10`: every name lookup in the container goes to the **cluster DNS** (CoreDNS) at this IP.
+    - `search ...`: when you write a short name like `todo-app-backend`, the container adds these endings, one after another, until one works:
+      1. `todo-app-backend` **+ `.john-smith.svc.cluster.local`** → found ✅
+      2. (the others are only tried if the first one doesn't exist)
+    - So the short name only works for Services in **your own** namespace, because your namespace is the first ending. For another namespace you need more of the name.
 
 3. **This calls the backend of another participant**, from inside your frontend. Ask your neighbor for their namespace:
 
@@ -87,6 +113,8 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
     ```
 
     ✅ **Expected result:** `We <3 Kubernetes`. It works!
+
+    **What this tells you:** your frontend Pod reached the backend in **another** namespace, only by using its full name. Nothing stopped it.
 
     > A namespace separates **names** and **rights**, but **not the network**. Every Pod can call every Service in the cluster.
     > To block that, Kubernetes has **NetworkPolicies** ("only the frontend may call the backend"). They are not turned on in our training cluster.
@@ -113,7 +141,16 @@ browser -> Traefik -> backend
     curl -i http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info
     ```
 
-    ✅ **Expected result:** a header `Server: nginx/1.16.1`. The answer went through the frontend's nginx.
+    ✅ **Expected result** (real output):
+
+    ```text
+    HTTP/1.1 200 OK                <- the status: OK
+    Server: nginx/1.16.1           <- WHO answered last: the nginx in the frontend
+    ...
+    We <3 Kubernetes               <- the answer itself, from the backend
+    ```
+
+    **What this tells you:** `-i` shows the **headers** of the answer, the lines before the text. The `Server: nginx` header is the frontend's "fingerprint": the answer came from the backend, but it went **through the frontend** on its way back.
 
 2. Open [`api-route.yaml`](api-route.yaml) and replace every `<YOUR_NAMESPACE>` with your namespace.
    The important lines: `match: PathPrefix(`/<YOUR_NAMESPACE>/api`)` and `name: todo-app-backend` under `services:`.
@@ -133,7 +170,15 @@ browser -> Traefik -> backend
     curl -i http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info
     ```
 
-    ✅ **Expected result:** `We <3 Kubernetes`, but **no** `Server: nginx` header anymore. Traefik sent it straight to the backend, because `/<YOUR_NAMESPACE>/api` is the longer rule.
+    ✅ **Expected result** (real output):
+
+    ```text
+    HTTP/1.1 200 OK
+    ...                            <- no "Server: nginx" line anymore
+    We <3 Kubernetes
+    ```
+
+    **What this tells you:** the same answer, but the nginx fingerprint is gone, so the frontend was **not** on the way. Traefik sent the request straight to the backend, because `/<YOUR_NAMESPACE>/api` is the longer rule.
 
     The app in the browser still works: its `/api` calls now also go straight to the backend.
 
@@ -163,7 +208,15 @@ And: you want a login in front of an app, but the app has no login of its own.
     curl -i -H "Host: <YOUR_NAMESPACE>.training.local" http://<TRAINING_HOST>/
     ```
 
-    ✅ **Expected result:** `401 Unauthorized`. Traefik asks for a login **before** the request reaches your app.
+    ✅ **Expected result** (real output, first line):
+
+    ```text
+    HTTP/1.1 401 Unauthorized
+    ```
+
+    **What this tells you:** `401` means "you must log in first". Two things worked at once:
+    - Traefik found your route **by the host name**: otherwise you would get `404 page not found`.
+    - The login Middleware stopped the request. Your app never saw it.
 
 4. **This sends the same request, with user and password:**
 
@@ -172,6 +225,8 @@ And: you want a login in front of an app, but the app has no login of its own.
     ```
 
     ✅ **Expected result:** HTML starting with `<!doctype html>`. That's your frontend.
+
+    **What this tells you:** with the right user and password, Traefik lets the request through to your frontend.
 
     > In real projects, a DNS record like `todo.example.com` points to the load balancer, and the browser sends the host name by itself.
     > Module 4 had a login **inside the app**. This login is in **Traefik**: it works for any app, even one without its own login.
@@ -215,7 +270,16 @@ And: you want a login in front of an app, but the app has no login of its own.
     curl -i http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info
     ```
 
-    ✅ **Expected result:** a new header `X-Served-By: traefik-training`. Traefik changed the answer, not the app.
+    ✅ **Expected result** (real output):
+
+    ```text
+    HTTP/1.1 200 OK
+    X-Served-By: traefik-training    <- NEW: added by the Middleware
+    ...
+    We <3 Kubernetes
+    ```
+
+    **What this tells you:** this header doesn't come from the backend: the backend's code didn't change. Traefik added it to the answer on the way back.
 
 ### Step 5: Protect the backend from too many requests
 
@@ -238,7 +302,14 @@ It is already on: the Middleware `todo-app-ratelimit` came with `api-route-with-
     1..20 | ForEach-Object { curl.exe -s -o NUL -w "%{http_code} " http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info }
     ```
 
-    ✅ **Expected result:** a mix of `200` (OK) and `429` (= Too Many Requests). The `429` requests never reached your backend.
+    ✅ **Expected result** (real output):
+
+    ```text
+    200 200 200 200 200 200 429 200 429 200 429 200 200 200 200 200 200 200 200 429
+    ```
+
+    **What this tells you:** each number is one request. `200` = it reached the backend. `429` = "Too Many Requests": Traefik refused it, and it **never reached** your backend.
+    Not all are `429`, because each request needs some time over the internet, so you are only sometimes faster than the limit.
 
 ### Step 6: Test a new version with only a few users
 
@@ -275,7 +346,20 @@ Here the "new version" is a tiny test app called `whoami`: it answers with its o
     1..8 | ForEach-Object { curl.exe -s http://<TRAINING_HOST>/<YOUR_NAMESPACE>/split/ | Select-Object -First 1 }
     ```
 
-    ✅ **Expected result:** mostly `<!doctype html>` (the todo app), about every 4th line `Hostname: whoami-...` (the new version).
+    ✅ **Expected result** (real output):
+
+    ```text
+    <!doctype html>                         <- todo app
+    <!doctype html>                         <- todo app
+    Hostname: whoami-7c9b6596f5-vmgs7       <- the new version (whoami)
+    <!doctype html>
+    <!doctype html>
+    <!doctype html>
+    <!doctype html>
+    Hostname: whoami-7c9b6596f5-vmgs7       <- the new version
+    ```
+
+    **What this tells you:** each line is one request. 2 of 8 went to the new version: that is the 25% from `weight: 1` (out of 3 + 1). Users get one or the other, at random, but in this proportion.
 
 4. Try it: in `split.yaml`, set both weights to `1` and apply again: now it's 50/50. Set whoami to `0`: nobody goes to the new version anymore.
 
