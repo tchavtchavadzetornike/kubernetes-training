@@ -8,21 +8,60 @@
 
 ## 📖 Concept
 
-Deployments treat Pods as **identical and replaceable**: random names, shared PVC.
-Databases need more: each instance needs **its own disk** and a **stable identity**.
+### Why not just a Deployment with a PVC, like in module 5?
 
-| | Deployment | StatefulSet |
-|---|---|---|
-| Pod names | random: `todo-app-database-7d9c6-x2kqp` | stable, numbered: `todo-app-database-0`, `-1`, … |
-| Start order | all at once | one after another: `0`, then `1`, … |
-| Storage | all Pods share the PVCs you created by hand | **one PVC per Pod**, created from a template |
-| On delete | — | **PVCs are kept** (your data is safe) |
-| Typical use | stateless apps (frontend, backend) | databases, queues, clusters |
+Module 5 works, but only with **one** database Pod. A Deployment thinks all its Pods are **the same and replaceable**. For a frontend or backend that's true. For a database it's dangerous.
 
-```mermaid
-flowchart LR
-    STS[StatefulSet<br/>todo-app-database] --> P0[Pod<br/>todo-app-database-0] --> C0[(PVC<br/>data-todo-app-database-0)]
-    STS --> P1[Pod<br/>todo-app-database-1] --> C1[(PVC<br/>data-todo-app-database-1)]
+**The real problem: scale the database Deployment from module 5 to 3 replicas.** We tried it on our cluster:
+
+```text
+$ kubectl scale deployment demo-db --replicas=3
+$ kubectl get pods,pvc
+demo-db-5d678f9d49-2c5dc   1/1   Running        <- 3 database Pods, all "Running"
+demo-db-5d678f9d49-kklxw   1/1   Running
+demo-db-5d678f9d49-r4cxn   1/1   Running
+demo-db-data               Bound   1Gi          <- but only ONE disk
+
+$ kubectl logs demo-db-5d678f9d49-2c5dc
+LOG:  database system was not properly shut down; automatic recovery in progress
+```
+
+All 3 Pods use **the same disk**, because the Deployment template has only one `claimName`. Now **three PostgreSQL programs write into the same files at the same time**.
+The new ones even think the database crashed and start "repairing" files the first one is still using. Kubernetes shows everything as `Running`. Nothing warns you. Your data slowly breaks.
+
+> On another node it fails differently: the disk is `ReadWriteOnce`, so it can only be attached to **one node**. The Pod there hangs in `ContainerCreating` with a `Multi-Attach error`.
+
+### What a StatefulSet does differently
+
+A StatefulSet is for apps where **every Pod has its own data**: databases, message queues, search engines.
+
+| | Deployment | StatefulSet | Why it matters for a database |
+|---|---|---|---|
+| **Disk** | all Pods share the PVCs you made | **each Pod gets its own PVC**, created from `volumeClaimTemplates` | No two databases write into the same files |
+| **Name** | random, new every time: `todo-app-database-7d9c6-x2kqp` | fixed: `todo-app-database-0`, `-1`, ... | `-0` is always `-0`. In a database cluster, Pods must know who is who, e.g. "`-0` is the main one, `-1` copies from it" |
+| **Disk after restart** | any free Pod takes the shared disk | **`-0` always gets `data-...-0` back** | Each database finds its **own** files again |
+| **Start and stop** | all at once | in order: `-0` first, `-1` only when `-0` is ready. Stop in reverse | The main database must run before the copies start |
+| **Update** | starts the new Pod, then stops the old one | stops a Pod, then starts its replacement. One by one, from the highest number | Never two Pods on one disk, not even for a second |
+| **Delete / scale down** | — | **the PVCs stay** | You can't lose data by accident |
+
+**Rule of thumb:**
+
+- Pods are all the same, data is somewhere else → **Deployment** (frontend, backend)
+- Every Pod keeps its own data → **StatefulSet** (PostgreSQL, MySQL, Kafka, Elasticsearch, Redis)
+
+> ⚠️ **`replicas: 2` is NOT a copy of your data.** A StatefulSet gives each Pod its own disk, but it does **not** copy data between them.
+> `todo-app-database-1` is a second, **empty** database. Copying data (replication) is the job of the database software itself, or of a tool like CloudNativePG for PostgreSQL.
+
+### How the disks are made: `volumeClaimTemplates`
+
+In module 5 you wrote a PVC file by hand. A StatefulSet has a **template** for PVCs instead, and makes one PVC per Pod:
+
+```text
+StatefulSet todo-app-database
+├── Pod todo-app-database-0  ->  PVC data-todo-app-database-0  ->  its own AWS disk
+└── Pod todo-app-database-1  ->  PVC data-todo-app-database-1  ->  its own AWS disk
+
+PVC name = <template name>-<Pod name>   =   data  -  todo-app-database-0
 ```
 
 ## 🛠️ Steps

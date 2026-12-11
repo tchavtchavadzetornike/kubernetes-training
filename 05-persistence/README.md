@@ -8,30 +8,93 @@
 
 ## 📖 Concept
 
-A container's filesystem is **temporary**. When the Pod is replaced, everything written inside it is gone.
-To keep data, it must live **outside** the container:
+### Why data gets lost
 
-```mermaid
-flowchart LR
-    B[backend] -->|SQL| DB[(postgres Pod)]
-    DB -->|volumeMount<br/>/var/lib/postgresql/data| PVC[PVC<br/>1Gi]
-    PVC --> PV[(PersistentVolume<br/>real disk)]
+A container always starts from its **image**: a clean, fresh copy. Everything the container writes, it writes **inside itself**.
+
+PostgreSQL writes its tables to the folder `/var/lib/postgresql/data`. Without anything else, that folder is **inside the container**.
+
+```text
+restart / update / crash  ->  the old container is deleted  ->  a new one starts from the image
+                                    (with its files)              (with an EMPTY folder)
 ```
 
-| Object | Think of it as |
-|---|---|
-| **PersistentVolume (PV)** | A real disk somewhere (cloud disk, NFS, …). Usually created automatically |
-| **PersistentVolumeClaim (PVC)** | Your **request** for a disk: "1 GiB, read-write". Kubernetes binds it to a PV |
-| `volumes:` (in the Pod) | "This Pod uses the PVC named X" |
-| `volumeMounts:` (in the container) | "…and mounts it at this path" |
+So the data is gone. You will see this yourself in step 3.
 
-We'll move step by step:
+**The solution:** the folder must be on a **disk that lives outside the container**. When the container is replaced, the new container gets **the same disk** back.
 
-| Step | Backend stores data in | Survives backend restart? | Survives DB restart? |
+> Think of a laptop with a USB stick. You can throw the laptop away and take a new one. If your files are on the USB stick, you plug it into the new laptop, and everything is there.
+> Container = laptop. Disk = USB stick.
+
+### The three pieces, and why you need each one
+
+```text
+PostgreSQL writes to  /var/lib/postgresql/data          <- a folder in the container
+                         |
+                         |  volumeMounts   "put the disk at this folder"
+                         v
+                      PVC todo-app-database-data         <- your ORDER for a disk: 1 GiB
+                         |
+                         |  Bound           Kubernetes found/created a disk for the order
+                         v
+                      PV  pvc-6115160e-...               <- the REAL disk: an AWS EBS disk, 1 GiB
+```
+
+**1. PersistentVolume (PV): the real disk**
+
+- **What:** a real piece of storage. In our cluster: an **AWS EBS disk**, like a hard drive in the AWS data center.
+- **Why:** something must store the bytes **outside** the container, so they survive when the container is deleted.
+- **Who makes it:** not you. Kubernetes asks AWS to create it, as soon as you order one with a PVC.
+  You can't even see it: `kubectl get pv` is **Forbidden** for you. Disks belong to the whole cluster.
+
+**2. PersistentVolumeClaim (PVC): your order for a disk**
+
+- **What:** a small YAML in **your namespace**: "I need a disk with **1 GiB**, that **one node** can read and write" (`ReadWriteOnce`).
+- **Why:** you don't want to deal with AWS details (disk IDs, data centers, disk types). You only say **what you need**. The same YAML works on AWS, Azure or your laptop.
+- **What happens:** Kubernetes creates a matching disk (PV) and connects it to your PVC. The status goes from `Pending` to **`Bound`**.
+- **Important:** the PVC **keeps the disk for you**, even when no Pod is running. Delete the PVC, and the disk and your data are deleted too.
+
+**3. `volumes` + `volumeMounts`: plug the disk in**
+
+A PVC alone does nothing. You must tell the Pod to **use** it, and the container **where** to put it:
+
+```yaml
+spec:
+  containers:
+    - name: postgres
+      volumeMounts:                          # CONTAINER: where do I see the disk?
+        - name: data                         #   the disk called "data" (from volumes below)
+          mountPath: /var/lib/postgresql/data   #   appears as this folder
+  volumes:                                   # POD: which disks does this Pod use?
+    - name: data                             #   I call it "data"
+      persistentVolumeClaim:
+        claimName: todo-app-database-data    #   it is the disk from this PVC
+```
+
+- **`volumes`** (Pod level): "this Pod uses the disk from PVC `todo-app-database-data`. Inside this file, I call it `data`."
+- **`volumeMounts`** (container level): "put the disk `data` at the folder `/var/lib/postgresql/data`."
+- **Why two parts?** A Pod can have several containers. The Pod gets the disk once, and each container decides **if** and **where** it sees it.
+- **Why this folder?** Because PostgreSQL stores its data there. The documentation of the `postgres` image says so.
+
+After this, when PostgreSQL writes into `/var/lib/postgresql/data`, the bytes really go to the AWS disk.
+
+### What happens on a restart now?
+
+```text
+1. the old database Pod stops         -> the disk is unplugged from it
+2. a new database Pod starts           -> same PVC -> the same disk is plugged in
+3. PostgreSQL finds its old files      -> your todos are still there
+```
+
+### What survives what
+
+You will go step by step and test each one:
+
+| Step | Where are the todos? | Restart the backend | Restart the database |
 |---|---|---|---|
-| 1 | Backend memory | ❌ | n/a |
-| 2–3 | PostgreSQL, no volume | ✅ | ❌ |
-| 4–5 | PostgreSQL + PVC | ✅ | ✅ |
+| 1 | In the **backend's memory** | ❌ lost: the new backend has empty memory | (no database yet) |
+| 2–3 | In **PostgreSQL**, folder **inside** its container | ✅ kept: they are in the database | ❌ lost: the new database container has an empty folder |
+| 4–5 | In **PostgreSQL**, folder on the **PVC disk** | ✅ kept | ✅ kept: the new database gets the same disk |
 
 ## 🛠️ Steps
 
@@ -183,6 +246,16 @@ We'll move step by step:
 
     A fresh disk often contains a `lost+found` folder. PostgreSQL refuses to initialise a data directory that isn't empty.
     `subPath` mounts an (empty) **sub-folder** of the disk instead of the disk root.
+
+    </details>
+
+    <details>
+    <summary>🤔 Why <code>strategy: Recreate</code> in the file?</summary>
+
+    Normally a Deployment starts the **new** Pod first, and stops the old one after. For a database with a disk, that means: for a moment **two databases** use the **same files**.
+    PostgreSQL is not built for that. The files can break.
+
+    `Recreate` = first stop the old Pod, then start the new one. Only one database touches the disk at a time.
 
     </details>
 
