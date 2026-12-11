@@ -33,6 +33,7 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
 > 🪟 **Windows PowerShell:** write `curl.exe`, not `curl`. In PowerShell `curl` is a different command.
 
 > `<TRAINING_HOST>` = the address from the trainer. `<YOUR_NAMESPACE>` = your namespace, for example `john-smith`.
+> Not sure about your namespace? `kubectl config view --minify -o jsonpath='{..namespace}'` prints it.
 
 ## 🛠️ Steps
 

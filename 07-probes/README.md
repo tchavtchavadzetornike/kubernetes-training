@@ -41,7 +41,7 @@ Timing fields: `initialDelaySeconds` (wait before the first check), `periodSecon
 
 ### Step 0: Start from a known state
 
-These files contain the full app (result of modules 5 + 6) **without probes**:
+These files contain the full app (result of modules 5 + 6). The probes are already in the files, but turned off with `#`. You turn them on step by step:
 
 ```bash
 kubectl apply -f todo-app-database.yaml
@@ -54,19 +54,28 @@ kubectl get pods
 
 ### Step 1: Frontend with TCP probes
 
-1. In [`todo-app-deployment.yaml`](todo-app-deployment.yaml), add to the **frontend** container (same indentation as `ports:`):
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **frontend** container, under `resources:`, you find a block that starts with `# Step 1`.
+   **Remove `# ` at the start of the 9 lines under it.** The frontend container must look like this:
 
     ```yaml
-              readinessProbe:
+            - name: frontend
+              image: ikirakosyan/demo_frontend:0.8.0
+              ports:
+                - containerPort: 9080
+              resources:
+                ...                             # (unchanged, see step 5)
+              readinessProbe:                 # "can this Pod get traffic now?"
+                tcpSocket:
+                  port: 9080                  # OK when port 9080 is open
+                periodSeconds: 5              # check every 5 seconds
+              livenessProbe:                  # "is the app still OK?" No -> restart the container
                 tcpSocket:
                   port: 9080
-                periodSeconds: 5
-              livenessProbe:
-                tcpSocket:
-                  port: 9080
-                initialDelaySeconds: 10
+                initialDelaySeconds: 10       # wait 10 seconds after start before the first check
                 periodSeconds: 10
     ```
+
+    `readinessProbe:` and `livenessProbe:` have the same indentation as `ports:` and `resources:`.
 
 2. Apply and check that the frontend is `1/1 Running`:
 
@@ -113,38 +122,40 @@ The backend API:
 | `POST /api/task` | creates a todo | ✅ yes |
 | `DELETE /api/task/{id}` | deletes a todo | ✅ yes |
 
-1. Think first 🤔: which endpoint fits **readiness** ("can I serve todos?"), and which fits **liveness** ("is the Java process alive?")?
-
-    <details>
-    <summary>💡 Answer</summary>
-
-    - **readiness → `/api/task`**: if the database is down, this Pod can't serve todos, so take it out of the Service.
-    - **liveness → `/api/info`**: doesn't depend on the database. If you used `/api/task` for liveness, a database outage would make Kubernetes **restart all backends in a loop**, which doesn't fix anything.
-
-    > **Rule of thumb:** liveness checks only the container itself, never its dependencies.
-
-    </details>
-
-2. Java apps start slowly. A `startupProbe` gives the backend time to boot before liveness can kill it. Add to the **backend** container:
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **backend** container, under `resources:`, you find a block that starts with `# Step 2`.
+   **Remove `# ` at the start of the 17 lines under it.** The probes of the backend must look like this:
 
     ```yaml
-              startupProbe:
+              startupProbe:                   # "has Java finished starting?" The other probes wait for it
                 httpGet:
                   path: /api/info
                   port: 8080
                 periodSeconds: 5
-                failureThreshold: 30     # up to 30 x 5s = 150s to start
-              readinessProbe:
+                failureThreshold: 30          # up to 30 x 5s = 150s to start
+              readinessProbe:                 # "can this Pod serve todos?" Needs the database
                 httpGet:
-                  path: <READINESS_PATH>
+                  path: /api/task
                   port: 8080
                 periodSeconds: 10
-              livenessProbe:
+              livenessProbe:                  # "is the Java program still alive?" Does NOT need the database
                 httpGet:
-                  path: <LIVENESS_PATH>
+                  path: /api/info
                   port: 8080
                 periodSeconds: 20
     ```
+
+2. Look at the two paths 🤔: why `/api/task` for **readiness**, and `/api/info` for **liveness**?
+
+    <details>
+    <summary>💡 Answer</summary>
+
+    - **readiness → `/api/task`**: it reads the todos from the database. If the database is down, this Pod can't serve todos, so Kubernetes sends it no traffic.
+    - **liveness → `/api/info`**: it doesn't need the database. If you used `/api/task` for liveness, a database outage would make Kubernetes **restart all backends again and again**, and that doesn't fix anything.
+    - **startupProbe**: Java starts slowly. Without it, liveness could kill the backend before it has even started.
+
+    > **Rule of thumb:** liveness checks only the container itself, never what it depends on.
+
+    </details>
 
 3. Apply and watch the backend become `1/1`:
 
@@ -165,11 +176,12 @@ The backend API:
 
 PostgreSQL has a tool, `pg_isready`, that exits with `0` when the database accepts connections.
 
-1. In [`todo-app-database.yaml`](todo-app-database.yaml), add to the **postgres** container:
+1. Open [`todo-app-database.yaml`](todo-app-database.yaml). In the **postgres** container, under `resources:`, you find a block that starts with `# Step 3`.
+   **Remove `# ` at the start of the 10 lines under it.** It must look like this:
 
     ```yaml
-              readinessProbe:
-                exec:
+              readinessProbe:                 # "does PostgreSQL accept connections?"
+                exec:                         # run this command in the container. Exit code 0 = OK
                   command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
                 initialDelaySeconds: 5
                 periodSeconds: 10

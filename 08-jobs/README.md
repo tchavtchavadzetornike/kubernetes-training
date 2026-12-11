@@ -56,14 +56,19 @@ Schedules use the classic **cron syntax**. Use [crontab.guru](https://crontab.gu
 
 ### Step 2: A CronJob
 
-1. In [`cronjob.yaml`](cronjob.yaml), complete the `command:` so the container runs `date; echo Hello from the Kubernetes cluster`:
+1. Open [`cronjob.yaml`](cronjob.yaml). In the container `hello` you find a block that starts with `# Step 2`.
+   **Remove `# ` at the start of the 4 lines under it.** It must look like this:
 
     ```yaml
-                  command:
+                - name: hello
+                  image: busybox:1.36
+                  command:                    # what the container runs, then it stops
                     - /bin/sh
                     - -c
                     - date; echo Hello from the Kubernetes cluster
     ```
+
+    The container prints the date and a hello line, then it is finished.
 
 2. Create it and wait 1–2 minutes:
 
@@ -95,11 +100,13 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
 
 🤔 How many finished Jobs and Pods do you see? By default Kubernetes keeps the last **3 successful** and **1 failed** Job.
 
-1. Keep only the **last** successful and failed Job. Add to the CronJob's `spec` (same level as `schedule:`):
+1. Keep only the **last** successful and failed Job. In `cronjob.yaml`, under `schedule:`, you find a block that starts with `# Step 3`.
+   **Remove `# ` at the start of the 2 lines under it.** It must look like this:
 
     ```yaml
-      successfulJobsHistoryLimit: 1
-      failedJobsHistoryLimit: 1
+      schedule: "* * * * *"      # = every minute
+      successfulJobsHistoryLimit: 1   # keep only the last successful Job (default: 3)
+      failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
     ```
 
 2. Apply, wait a minute or two, and check that old Jobs are cleaned up:
@@ -111,7 +118,15 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
 
 ### Step 4: What if a run takes longer than the schedule?
 
-1. Change the command so each run takes **90 seconds** (longer than the 1-minute schedule):
+1. Make each run take **90 seconds**, longer than the 1-minute schedule. In `cronjob.yaml`, change the last line of `command:`.
+
+    Before:
+
+    ```yaml
+                    - date; echo Hello from the Kubernetes cluster
+    ```
+
+    After:
 
     ```yaml
                     - date; sleep 90; echo Hello from the Kubernetes cluster
@@ -126,10 +141,14 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
 
     🤔 How many Pods are `Running` at the same time? For a backup job, would that be a problem?
 
-3. Prevent overlapping runs. Add to the CronJob's `spec`:
+3. Prevent overlapping runs. In `cronjob.yaml` you find a block that starts with `# Step 4`, under the Step 3 lines.
+   **Remove `# ` at the start of the 1 line under it.** It must look like this:
 
     ```yaml
-      concurrencyPolicy: Forbid    # skip the new run if the previous one is still running
+      schedule: "* * * * *"      # = every minute
+      successfulJobsHistoryLimit: 1   # keep only the last successful Job (default: 3)
+      failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
+      concurrencyPolicy: Forbid       # don't start a new run while the old one is still running
     ```
 
     | `concurrencyPolicy` | Behaviour |

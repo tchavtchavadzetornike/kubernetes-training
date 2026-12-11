@@ -11,6 +11,11 @@ spec:
   # │ │ │ │ ┌─ day of week (0-6, Sunday = 0)
   # * * * * *
   schedule: "* * * * *"      # = every minute
+  # Step 3: remove "# " at the start of the next 2 lines
+  # successfulJobsHistoryLimit: 1   # keep only the last successful Job (default: 3)
+  # failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
+  # Step 4: remove "# " at the start of the next 1 lines
+  # concurrencyPolicy: Forbid       # don't start a new run while the old one is still running
   jobTemplate:
     spec:
       template:
@@ -18,7 +23,10 @@ spec:
           containers:
             - name: hello
               image: busybox:1.36
-              # TODO (Step 1): the command to run
-              command:
+              # Step 2: remove "# " at the start of the next 4 lines
+              # command:                    # what the container runs, then it stops
+              #   - /bin/sh
+              #   - -c
+              #   - date; echo Hello from the Kubernetes cluster
           # Jobs must not restart forever: retry only on failure
           restartPolicy: OnFailure

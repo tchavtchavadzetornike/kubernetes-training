@@ -1,5 +1,5 @@
 # Starting point for module 7: frontend + backend (= result of module 5).
-# TODO: add probes to both containers.
+# Steps 1 and 2: you turn on the probes by removing "# " (see README).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,6 +28,16 @@ spec:
             limits:                 # MAXIMUM: the container can never use more
               cpu: 200m             # wants more CPU -> it gets slower (throttled), not stopped
               memory: 128Mi         # wants more memory -> it is killed and restarted (OOMKilled)
+          # Step 1: remove "# " at the start of the next 9 lines
+          # readinessProbe:                 # "can this Pod get traffic now?"
+          #   tcpSocket:
+          #     port: 9080                  # OK when port 9080 is open
+          #   periodSeconds: 5              # check every 5 seconds
+          # livenessProbe:                  # "is the app still OK?" No -> restart the container
+          #   tcpSocket:
+          #     port: 9080
+          #   initialDelaySeconds: 10       # wait 10 seconds after start before the first check
+          #   periodSeconds: 10
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -57,6 +67,23 @@ spec:
             limits:                 # MAXIMUM: the container can never use more
               cpu: "1"              # 1 = one full CPU. Java needs CPU to start fast
               memory: 1Gi           # more than 1Gi -> killed and restarted (OOMKilled)
+          # Step 2: remove "# " at the start of the next 16 lines
+          # startupProbe:                   # "has Java finished starting?" The other probes wait for it
+          #   httpGet:
+          #     path: /api/info
+          #     port: 8080
+          #   periodSeconds: 5
+          #   failureThreshold: 30          # up to 30 x 5s = 150s to start
+          # readinessProbe:                 # "can this Pod serve todos?" Needs the database
+          #   httpGet:
+          #     path: /api/task
+          #     port: 8080
+          #   periodSeconds: 10
+          # livenessProbe:                  # "is the Java program still alive?" Does NOT need the database
+          #   httpGet:
+          #     path: /api/info
+          #     port: 8080
+          #   periodSeconds: 20
           env:
             - name: DB_URI
               valueFrom:

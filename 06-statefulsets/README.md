@@ -84,41 +84,30 @@ The Secret and the Service `todo-app-database` from module 5 **stay**. We reuse 
 
 ### Step 2: Create the StatefulSet
 
-1. Open [`todo-app-database-statefulset.yaml`](todo-app-database-statefulset.yaml) and complete the two `TODO`s:
-    - a `volumeClaimTemplates` entry named **`data`**: `ReadWriteOnce`, `1Gi`
-    - a `volumeMounts` entry in the container: name `data`, mountPath `/var/lib/postgresql/data`, subPath `postgres`
-
-    > Unlike module 5, you **don't** need a `volumes:` section. The template creates the volume for you.
-
-    <details>
-    <summary>💡 Hint: indentation</summary>
+1. Open [`todo-app-database-statefulset.yaml`](todo-app-database-statefulset.yaml). It is the database from module 5, but as a StatefulSet. At the bottom you find **two** blocks that start with `# Step 2`.
+   **Remove `# ` at the start of the lines under each of them** (4 lines + 8 lines). The end of the file must look like this:
 
     ```yaml
-    spec:
-      serviceName: todo-app-database
-      replicas: 1
-      selector: ...
-      template:
-        metadata: ...
-        spec:
-          containers:
-            - name: postgres
-              # ... image, ports, env ...
-              volumeMounts:
-                - name: data
-                  mountPath: /var/lib/postgresql/data
-                  subPath: postgres
-      volumeClaimTemplates:          # <- same level as "template:"
+                    secretKeyRef:
+                      name: todo-app-database-secret
+                      key: POSTGRES_DATABASE_NAME
+              volumeMounts:                   # put the disk "data" into this folder of the container
+                - name: data                  # the disk from volumeClaimTemplates below
+                  mountPath: /var/lib/postgresql/data   # PostgreSQL stores its data here
+                  subPath: postgres           # use the sub-folder "postgres" on the disk
+      volumeClaimTemplates:                   # a PVC "form". The StatefulSet makes one PVC per Pod from it
         - metadata:
-            name: data
+            name: data                        # PVC name = data-<pod name>, e.g. data-todo-app-database-0
           spec:
-            accessModes: ["ReadWriteOnce"]
+            accessModes: ["ReadWriteOnce"]    # read + write from ONE node at a time (see module 5)
             resources:
               requests:
-                storage: 1Gi
+                storage: 1Gi                  # each Pod gets its own disk of 1 GiB
     ```
 
-    </details>
+    - `volumeMounts:` is the same as in module 5: under the **container**, same indentation as `env:`.
+    - `volumeClaimTemplates:` is new. It is at the **top** level of the StatefulSet: same indentation as `template:` (2 spaces).
+    - There is **no** `volumes:` part and **no** PVC file anymore. In module 5 you wrote the PVC yourself. Here the StatefulSet creates the PVC for each Pod from this "form".
 
 2. Create it:
 

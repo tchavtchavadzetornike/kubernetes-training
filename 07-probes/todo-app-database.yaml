@@ -1,5 +1,5 @@
 # Starting point for module 7: the complete database (= result of modules 5 + 6).
-# TODO (Step 3): add probes to the postgres container.
+# Step 3: you turn on the probes by removing "# " (see README).
 # Database credentials, shared by PostgreSQL and the backend.
 # "stringData" lets you write plain text - Kubernetes base64-encodes it for you.
 # (Fine for a training. In real projects, never commit real passwords to Git!)
@@ -63,6 +63,17 @@ spec:
             limits:                 # MAXIMUM: the container can never use more
               cpu: 500m             # half a CPU
               memory: 512Mi         # more than 512Mi -> killed and restarted (OOMKilled)
+          # Step 3: remove "# " at the start of the next 10 lines
+          # readinessProbe:                 # "does PostgreSQL accept connections?"
+          #   exec:                         # run this command in the container. Exit code 0 = OK
+          #     command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+          #   initialDelaySeconds: 5
+          #   periodSeconds: 10
+          # livenessProbe:
+          #   exec:
+          #     command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+          #   initialDelaySeconds: 30
+          #   periodSeconds: 20
           env:
             - name: POSTGRES_USER
               valueFrom:

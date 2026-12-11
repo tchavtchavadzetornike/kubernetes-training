@@ -267,31 +267,42 @@ You do this **3 times**. Each time the setup is better.
     kubectl get pods -l app.kubernetes.io/component=database -w
     ```
 
-3. Now tell the backend **where** the database is. In `todo-app-deployment.yaml`, follow the `TODO` in the backend container and add three environment variables from the Secret `todo-app-database-secret`:
-
-    | Env variable (backend) | Secret key |
-    |---|---|
-    | `DB_URI` | `POSTGRES_DATABASE_URI` |
-    | `DB_USER` | `POSTGRES_USERNAME` |
-    | `DB_PW` | `POSTGRES_PASSWORD` |
-
-    <details>
-    <summary>💡 Hint: same pattern as module 4</summary>
+3. Now tell the backend **where** the database is, and how to log in.
+   Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **backend** container you find a block that starts with `# Step 2`.
+   **Remove `# ` at the start of the 16 lines** under it (keep the `# Step 2` line or delete it, both are fine). It must look like this:
 
     ```yaml
-              env:
-                - name: DB_URI
+            - name: backend
+              image: ikirakosyan/demo_backend:0.3.0
+              ports:
+                - containerPort: 8080
+              env:                            # where the database is, and how to log in. All from the Secret
+                - name: DB_URI                # the address of the database
                   valueFrom:
                     secretKeyRef:
                       name: todo-app-database-secret
                       key: POSTGRES_DATABASE_URI
-                - name: DB_USER
-                  # ... same for POSTGRES_USERNAME
-                - name: DB_PW
-                  # ... same for POSTGRES_PASSWORD
+                - name: DB_USER               # the database user
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-app-database-secret
+                      key: POSTGRES_USERNAME
+                - name: DB_PW                 # the database password
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-app-database-secret
+                      key: POSTGRES_PASSWORD
     ```
 
-    </details>
+    What it means: the backend gets 3 settings. Each one comes from the Secret `todo-app-database-secret` that you created in 1.:
+
+    | Setting in the backend | Comes from this key in the Secret |
+    |---|---|
+    | `DB_URI` | `POSTGRES_DATABASE_URI` (the address: `jdbc:postgresql://todo-app-database:5432/...`) |
+    | `DB_USER` | `POSTGRES_USERNAME` |
+    | `DB_PW` | `POSTGRES_PASSWORD` |
+
+    > ❗ Remove exactly `# ` (hash **and** space). Then `env:` is right under `ports:`, with the same indentation.
 
 4. Apply and check the backend logs:
 
@@ -345,29 +356,26 @@ You do this **3 times**. Each time the setup is better.
 
 ### Step 5: Mount the PVC into PostgreSQL
 
-1. In `todo-app-database-deployment.yaml`, follow the two `TODO`s:
-    - in the **container**: mount a volume at `/var/lib/postgresql/data` with `subPath: postgres`
-    - in the **Pod spec**: define that volume, pointing to the PVC `todo-app-database-data`
-
-    <details>
-    <summary>💡 Hint: where does what go?</summary>
+1. Open [`todo-app-database-deployment.yaml`](todo-app-database-deployment.yaml). At the bottom you find **two** blocks that start with `# Step 5`.
+   **Remove `# ` at the start of the 4 lines under each of them** (8 lines in total). The end of the file must look like this:
 
     ```yaml
-        spec:
-          containers:
-            - name: postgres
-              # ... image, ports, env ...
-              volumeMounts:              # <- belongs to the CONTAINER
-                - name: data             #    must match the volume name below
-                  mountPath: /var/lib/postgresql/data
-                  subPath: postgres
-          volumes:                       # <- belongs to the POD (same level as "containers")
+                    secretKeyRef:
+                      name: todo-app-database-secret
+                      key: POSTGRES_DATABASE_NAME
+              volumeMounts:                   # put the disk "data" into this folder of the container
+                - name: data
+                  mountPath: /var/lib/postgresql/data   # PostgreSQL stores its data here
+                  subPath: postgres           # use the sub-folder "postgres" on the disk (see step 5)
+          volumes:                            # the disk "data" is the disk from this PVC
             - name: data
               persistentVolumeClaim:
                 claimName: todo-app-database-data
     ```
 
-    </details>
+    - `volumeMounts:` is under the **container** `postgres`: same indentation as `env:`.
+    - `volumes:` is under the **Pod**: same indentation as `containers:`.
+    - What each line means: see "The three pieces" at the top of this README.
 
     <details>
     <summary>🤔 Why <code>subPath: postgres</code>?</summary>
