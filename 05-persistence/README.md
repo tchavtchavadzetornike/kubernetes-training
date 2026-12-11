@@ -183,11 +183,21 @@ So when the database container is replaced, steps 4 to 6 still point to the **sa
 
 ### What happens on a restart now?
 
-```text
-1. the old database Pod stops         -> the disk is unplugged from it
-2. a new database Pod starts           -> same PVC -> the same disk is plugged in
-3. PostgreSQL finds its old files      -> your todos are still there
+You run:
+
+```bash
+kubectl rollout restart deployment todo-app-database
 ```
+
+Kubernetes then **replaces** the database Pod: it deletes the Pod that is running now, and creates a new Pod from the same YAML. Step by step:
+
+1. The Pod that runs now, for example `todo-app-database-6947d7f5c9-9sflf`, is deleted. PostgreSQL in it stops.
+   The AWS disk is **detached** from this Pod. The disk itself is **not** deleted, because the PVC `todo-app-database-data` still exists.
+2. Kubernetes creates a **new** Pod, with a new name, for example `todo-app-database-6947d7f5c9-k2m8p`.
+   Its YAML says: use the disk from the PVC `todo-app-database-data`. So Kubernetes attaches the **same** AWS disk to the new Pod, at the folder `/var/lib/postgresql/data`.
+3. PostgreSQL starts in the new Pod, looks into `/var/lib/postgresql/data`, and finds the files from before. Your todos are still there.
+
+Without a disk (step 3 of the exercise), the new Pod would find an **empty** folder, and the todos would be gone.
 
 ### What survives what
 
