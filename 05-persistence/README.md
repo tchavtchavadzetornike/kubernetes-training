@@ -403,6 +403,28 @@ You do this **3 times**. Each time the setup is better.
     kubectl rollout restart deployment todo-app-backend
     ```
 
+    > ❗ **`rollout status` waits and nothing happens?** Look at the new database Pod:
+    >
+    > ```bash
+    > kubectl get pods
+    > kubectl describe pod -l app.kubernetes.io/component=database | grep -A3 Events
+    > ```
+    >
+    > Real output when the PVC is missing:
+    >
+    > ```text
+    > todo-app-database-84db56d9b9-tgp24   0/1   Pending
+    > Warning  FailedScheduling  0/2 nodes are available: persistentvolumeclaim "todo-app-database-data" not found.
+    > ```
+    >
+    > The Deployment wants the disk from the PVC `todo-app-database-data`, but the PVC doesn't exist. You skipped **step 4**. Create it, and the Pod starts by itself:
+    >
+    > ```bash
+    > kubectl apply -f todo-app-database-pvc.yaml
+    > ```
+    >
+    > The first start with a new disk takes 30 to 60 seconds: AWS creates the disk and attaches it to the node.
+
 3. Check that the database really uses the PVC:
 
     ```bash
