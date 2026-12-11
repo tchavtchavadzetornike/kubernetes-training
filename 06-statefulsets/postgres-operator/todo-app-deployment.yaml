@@ -1,0 +1,61 @@
+# The backend, connected to the PostgreSQL cluster "todo-db" from the operator.
+# Note: the login from module 4 is switched OFF again here, to keep testing simple.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ikirakosyan/demo_frontend:0.8.0
+          ports:
+            - containerPort: 9080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          image: ikirakosyan/demo_backend:0.3.0
+          ports:
+            - containerPort: 8080
+          env:                            # address, user and password come from the Secret the operator creates
+            - name: DB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: todo-db-app       # created by the operator: <cluster name>-app
+                  key: jdbc-uri           # points to the Service todo-db-rw = always the current primary
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: todo-db-app
+                  key: username
+            - name: DB_PW
+              valueFrom:
+                secretKeyRef:
+                  name: todo-db-app
+                  key: password

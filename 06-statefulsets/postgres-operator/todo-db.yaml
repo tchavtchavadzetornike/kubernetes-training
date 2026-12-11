@@ -1,0 +1,20 @@
+# PostgreSQL with replication, managed by the CloudNativePG operator.
+# The operator must be installed in the cluster first (an admin does that once).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster                     # not a StatefulSet: a new object type that comes from the operator
+metadata:
+  name: todo-db
+spec:
+  instances: 3                    # 1 primary + 2 copies with the same data. Change it to scale
+  storage:
+    size: 1Gi                     # each instance gets its own disk (PVC)
+  bootstrap:
+    initdb:
+      database: kubernetestraining   # the database the backend uses
+      owner: app                     # the user the backend logs in with
+  # Optional: wait until at least 1 copy has every write before saying "saved".
+  # Safer (no data lost if the primary dies), but every write is a bit slower.
+  # postgresql:
+  #   synchronous:
+  #     method: any
+  #     number: 1

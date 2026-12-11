@@ -190,7 +190,7 @@ kubectl rollout restart deployment todo-app-backend
 kubectl delete pvc data-todo-app-database-1
 ```
 
-## 🎁 Bonus: real copies of the database (replication)
+## Replication by hand: see how it works
 
 With `replicas: 2` you got **two separate, empty** databases. Now you build what you really want:
 
@@ -207,7 +207,7 @@ backend --writes--> Service todo-app-database ---------> todo-app-database-0    
                                                           todo-app-database-replica-1  (copy, read only)
 ```
 
-The files are in [`bonus-replication/`](bonus-replication/).
+The files are in [`replication-by-hand/`](replication-by-hand/).
 
 **Before you start:**
 
@@ -229,8 +229,8 @@ The files are in [`bonus-replication/`](bonus-replication/).
 2. **Start the 2 replicas:**
 
     ```bash
-    kubectl apply -f bonus-replication/replication-secret.yaml
-    kubectl apply -f bonus-replication/database-replicas.yaml
+    kubectl apply -f replication-by-hand/replication-secret.yaml
+    kubectl apply -f replication-by-hand/database-replicas.yaml
     kubectl rollout status statefulset todo-app-database-replica
     kubectl get pods,pvc
     ```
@@ -283,12 +283,126 @@ The files are in [`bonus-replication/`](bonus-replication/).
 - **Reading from the copies** only helps if the app sends its reads to `todo-app-database-replicas`. Our todo app always uses one address, so it uses only the primary.
 - Why `component: database-replica` and not `database`? The Service `todo-app-database` finds Pods with `component: database`. The backend must write **only** to the primary, never to a read-only copy.
 
-**Clean up the bonus:**
+**Clean up:**
 
 ```bash
-kubectl delete -f bonus-replication/database-replicas.yaml -f bonus-replication/replication-secret.yaml
+kubectl delete -f replication-by-hand/database-replicas.yaml -f replication-by-hand/replication-secret.yaml
 kubectl delete pvc data-todo-app-database-replica-0 data-todo-app-database-replica-1
 ```
+
+## How to scale PostgreSQL with replication (the real way)
+
+The setup above works, but it has big problems: if `todo-app-database-0` dies, nothing switches over, and the setup has manual steps. In real projects, you use an **operator**: a program in the cluster that knows how to run PostgreSQL. The standard one is **[CloudNativePG](https://cloudnative-pg.io/)**.
+
+You only write **how many instances** you want. The operator does the rest:
+
+| What | Who does it |
+|---|---|
+| 1 primary + copies, with the same data | the operator sets up the replication |
+| Scale: more or fewer copies | you change `instances:`, the operator adds or removes copies. New copies get the data by themselves |
+| The primary dies | the operator makes a copy the **new primary**, in seconds |
+| One address for writes | the Service `todo-db-rw` always points to the current primary |
+| One address for reads | the Service `todo-db-ro` points to the copies |
+
+> ⚠️ The operator is **not installed** on our training cluster. Installing it needs admin rights (it adds a new object type, `Cluster`, for the whole cluster). These are the steps for a cluster where it is installed.
+
+**Step 1: install the operator (an admin, once per cluster)**
+
+```bash
+helm repo add cnpg https://cloudnative-pg.github.io/charts
+helm upgrade --install cnpg cnpg/cloudnative-pg --namespace cnpg-system --create-namespace
+```
+
+**Step 2: create the database with 3 instances**
+
+[`postgres-operator/todo-db.yaml`](postgres-operator/todo-db.yaml):
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster                     # not a StatefulSet: a new object type that comes from the operator
+metadata:
+  name: todo-db
+spec:
+  instances: 3                    # 1 primary + 2 copies with the same data. Change it to scale
+  storage:
+    size: 1Gi                     # each instance gets its own disk (PVC)
+  bootstrap:
+    initdb:
+      database: kubernetestraining   # the database the backend uses
+      owner: app                     # the user the backend logs in with
+```
+
+```bash
+kubectl apply -f postgres-operator/todo-db.yaml
+kubectl get pods,services,secrets
+```
+
+What you get:
+
+```text
+todo-db-1, todo-db-2, todo-db-3    the 3 database Pods (one primary, two copies), each with its own PVC
+todo-db-rw                         Service: always the current primary -> for writes
+todo-db-ro                         Service: the copies -> for reads
+todo-db-app                        Secret: user, password and the full address (jdbc-uri) for the app
+```
+
+**Step 3: connect the backend to the primary**
+
+[`postgres-operator/todo-app-deployment.yaml`](postgres-operator/todo-app-deployment.yaml) is the app from module 5, but the backend takes its settings from the Secret `todo-db-app`:
+
+```yaml
+          env:
+            - name: DB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: todo-db-app       # created by the operator: <cluster name>-app
+                  key: jdbc-uri           # points to the Service todo-db-rw = always the current primary
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: {name: todo-db-app, key: username}
+            - name: DB_PW
+              valueFrom:
+                secretKeyRef: {name: todo-db-app, key: password}
+```
+
+```bash
+kubectl apply -f postgres-operator/todo-app-deployment.yaml
+```
+
+**Step 4: scale**
+
+Change `instances: 3` to `instances: 5` in `todo-db.yaml`, and apply again:
+
+```bash
+kubectl apply -f postgres-operator/todo-db.yaml
+kubectl get pods -w
+```
+
+`todo-db-4` and `todo-db-5` start, copy the data, and from then on get every write. The backend notices nothing: it still writes to `todo-db-rw`.
+
+**Optional: no data loss at all**
+
+By default, the copies get each write a few milliseconds **after** the primary said "saved" (asynchronous). If the primary dies in that moment, the last writes are lost. To prevent that, add this to `spec:` in `todo-db.yaml`:
+
+```yaml
+  postgresql:
+    synchronous:
+      method: any
+      number: 1        # the primary says "saved" only when at least 1 copy has the write too
+```
+
+Every write gets a little slower, but no write is lost when the primary dies.
+
+**Which solution when?**
+
+| Situation | Use |
+|---|---|
+| Real project on AWS | **Amazon RDS / Aurora**: AWS runs the database, the copies and the switch-over for you |
+| Database must run inside Kubernetes | **CloudNativePG** (this section) |
+| Learning how replication works | the setup by hand, above |
+| One database, no copies | the StatefulSet from this module, with `replicas: 1` |
+
+> Never `replicas: 3` on a plain PostgreSQL StatefulSet: that gives you 3 separate, empty databases, not copies.
 
 ## 🏁 Checkpoint
 
