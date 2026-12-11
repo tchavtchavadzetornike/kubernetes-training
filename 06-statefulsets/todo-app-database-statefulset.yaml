@@ -8,7 +8,7 @@ metadata:
 spec:
   # The Service that belongs to this StatefulSet (we reuse the one from module 5)
   serviceName: todo-app-database
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app.kubernetes.io/name: todo-app

@@ -1,0 +1,79 @@
+# 2 read-only copies of the database. They copy everything from the primary
+# (todo-app-database-0) and then receive every new write automatically.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-database-replicas        # to READ from the replicas. The backend still writes to "todo-app-database"
+spec:
+  selector:
+    app.kubernetes.io/name: todo-app
+    app.kubernetes.io/component: database-replica
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: todo-app-database-replica
+spec:
+  serviceName: todo-app-database-replicas
+  replicas: 2                             # 2 copies: todo-app-database-replica-0 and -1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database-replica   # NOT "database": the Service todo-app-database must only find the primary
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database-replica
+    spec:
+      initContainers:                     # runs ONCE before PostgreSQL starts
+        - name: copy-from-primary
+          image: postgres:16
+          command:
+            - sh
+            - -c
+            - |
+              if [ -s /var/lib/postgresql/data/PG_VERSION ]; then
+                echo "data already there, nothing to copy"
+              else
+                echo "copying the whole database from the primary..."
+                pg_basebackup -h todo-app-database -U "$REPLICATION_USER" -D /var/lib/postgresql/data -R -X stream -P
+              fi
+          env:
+            - name: REPLICATION_USER
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-replication, key: REPLICATION_USER}
+            - name: PGPASSWORD            # pg_basebackup reads the password from here
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-replication, key: REPLICATION_PASSWORD}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: postgres
+      containers:
+        - name: postgres
+          image: postgres:16              # starts as a read-only copy, because pg_basebackup -R wrote "standby.signal"
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: todo-app-database-secret, key: POSTGRES_PASSWORD}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: postgres
+  volumeClaimTemplates:                   # each copy gets its own disk
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
