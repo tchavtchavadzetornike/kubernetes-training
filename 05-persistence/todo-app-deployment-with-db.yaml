@@ -1,0 +1,61 @@
+# Module 5, step 2: the backend saves its todos in PostgreSQL.
+# Note: the login from module 4 is switched OFF again here, to keep testing simple.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: ikirakosyan/demo_frontend:0.8.0
+          ports:
+            - containerPort: 9080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: backend
+    spec:
+      containers:
+        - name: backend
+          image: ikirakosyan/demo_backend:0.3.0
+          ports:
+            - containerPort: 8080
+          env:                            # where the database is, and how to log in. All from the Secret
+            - name: DB_URI                # the address of the database
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_DATABASE_URI
+            - name: DB_USER               # the database user
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_USERNAME
+            - name: DB_PW                 # the database password
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_PASSWORD

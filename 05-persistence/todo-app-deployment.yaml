@@ -43,20 +43,3 @@ spec:
           image: ikirakosyan/demo_backend:0.3.0
           ports:
             - containerPort: 8080
-          # Step 2: remove "# " at the start of the next 16 lines
-          # env:                            # where the database is, and how to log in. All from the Secret
-          #   - name: DB_URI                # the address of the database
-          #     valueFrom:
-          #       secretKeyRef:
-          #         name: todo-app-database-secret
-          #         key: POSTGRES_DATABASE_URI
-          #   - name: DB_USER               # the database user
-          #     valueFrom:
-          #       secretKeyRef:
-          #         name: todo-app-database-secret
-          #         key: POSTGRES_USERNAME
-          #   - name: DB_PW                 # the database password
-          #     valueFrom:
-          #       secretKeyRef:
-          #         name: todo-app-database-secret
-          #         key: POSTGRES_PASSWORD

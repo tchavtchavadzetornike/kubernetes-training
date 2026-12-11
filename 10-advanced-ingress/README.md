@@ -142,19 +142,19 @@ So far every route used the **path**. A route can also use the **host name**: th
     kubectl get middleware
     ```
 
-2. In `api-route.yaml`, remove the `#` in front of `- name: todo-app-headers`:
+2. Open [`api-route-with-middlewares.yaml`](api-route-with-middlewares.yaml), replace every `<YOUR_NAMESPACE>`, and read it. It is the same route as `api-route.yaml`, plus **2 lines**:
 
     ```yaml
           middlewares:
             - name: todo-app-strip-prefix
-            - name: todo-app-headers        # removed the "#"
-            # - name: todo-app-ratelimit
+            - name: todo-app-headers        # step 4: adds the header X-Served-By (middlewares.yaml)
+            - name: todo-app-ratelimit      # step 5: max 2 requests per second (middlewares.yaml)
     ```
 
-3. Apply and check:
+3. Apply it and check:
 
     ```bash
-    kubectl apply -f api-route.yaml
+    kubectl apply -f api-route-with-middlewares.yaml
     curl -i http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info
     ```
 
@@ -162,13 +162,9 @@ So far every route used the **path**. A route can also use the **host name**: th
 
 ### Step 5: Rate limit
 
-1. In `api-route.yaml`, also remove the `#` in front of `- name: todo-app-ratelimit`, and apply:
+The rate limit is already on: it came with `api-route-with-middlewares.yaml` in step 4.
 
-    ```bash
-    kubectl apply -f api-route.yaml
-    ```
-
-2. Send 20 requests very fast:
+1. Send 20 requests very fast:
 
     **macOS / Linux / Git Bash**
 
@@ -238,7 +234,7 @@ kubectl get ingressroute,middleware
 ## 🧹 Clean up (only at the very end)
 
 ```bash
-kubectl delete -f split.yaml -f host-route.yaml -f middlewares.yaml -f api-route.yaml
+kubectl delete -f split.yaml -f host-route.yaml -f middlewares.yaml -f api-route-with-middlewares.yaml
 helm uninstall todo-app
 ```
 

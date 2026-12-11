@@ -42,13 +42,3 @@ spec:
                 secretKeyRef:
                   name: todo-app-database-secret
                   key: POSTGRES_DATABASE_NAME
-          # Step 5: remove "# " at the start of the next 4 lines
-          # volumeMounts:                   # put the disk "data" into this folder of the container
-          #   - name: data
-          #     mountPath: /var/lib/postgresql/data   # PostgreSQL stores its data here
-          #     subPath: postgres           # use the sub-folder "postgres" on the disk (see step 5)
-      # Step 5: remove "# " at the start of the next 4 lines
-      # volumes:                            # the disk "data" is the disk from this PVC
-      #   - name: data
-      #     persistentVolumeClaim:
-      #       claimName: todo-app-database-data

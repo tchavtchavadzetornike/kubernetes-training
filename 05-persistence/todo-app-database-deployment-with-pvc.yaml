@@ -1,0 +1,51 @@
+# PostgreSQL database WITH a disk (module 5, step 5).
+# The data lives on the PVC todo-app-database-data, not inside the container.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-database
+spec:
+  replicas: 1
+  # Stop the old Pod BEFORE starting the new one.
+  # Two PostgreSQL instances must never use the same data directory at the same time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-app
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-app
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: todo-app-database-secret
+                  key: POSTGRES_DATABASE_NAME
+          volumeMounts:                   # put the disk "data" into this folder of the container
+            - name: data
+              mountPath: /var/lib/postgresql/data   # PostgreSQL stores its data here
+              subPath: postgres           # use the sub-folder "postgres" on the disk (see step 5)
+      volumes:                            # the disk "data" is the disk from this PVC
+        - name: data
+          persistentVolumeClaim:
+            claimName: todo-app-database-data

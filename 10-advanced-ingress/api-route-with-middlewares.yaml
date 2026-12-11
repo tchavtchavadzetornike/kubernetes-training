@@ -1,0 +1,18 @@
+# TODO: replace every <YOUR_NAMESPACE> with your namespace
+# Same route as api-route.yaml, plus two Middlewares (steps 4 and 5). Apply middlewares.yaml first.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: todo-app-api            # a second IngressRoute, next to "todo-app" from Helm
+spec:
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/<YOUR_NAMESPACE>/api`)   # longer than /<YOUR_NAMESPACE>, so Traefik picks this route first for /api
+      middlewares:
+        - name: todo-app-strip-prefix   # from Helm: removes /<your-namespace>. /john-smith/api/info -> /api/info
+        - name: todo-app-headers        # step 4: adds the header X-Served-By (middlewares.yaml)
+        - name: todo-app-ratelimit      # step 5: max 2 requests per second (middlewares.yaml)
+      services:
+        - kind: Service
+          name: todo-app-backend        # the backend Service, not the frontend
+          port: 80

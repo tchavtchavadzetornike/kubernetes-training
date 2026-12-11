@@ -41,7 +41,7 @@ Timing fields: `initialDelaySeconds` (wait before the first check), `periodSecon
 
 ### Step 0: Start from a known state
 
-These files contain the full app (result of modules 5 + 6). The probes are already in the files, but turned off with `#`. You turn them on step by step:
+These files contain the full app (result of modules 5 + 6), **with probes and resources already in them**. Steps 1 to 3 explain the probes part by part:
 
 ```bash
 kubectl apply -f todo-app-database.yaml
@@ -54,8 +54,7 @@ kubectl get pods
 
 ### Step 1: Frontend with TCP probes
 
-1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **frontend** container, under `resources:`, you find a block that starts with `# Step 1`.
-   **Remove `# ` at the start of the 9 lines under it.** The frontend container must look like this:
+1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml) and look at the **frontend** container. You don't have to change anything. The probes are under `resources:`:
 
     ```yaml
             - name: frontend
@@ -122,8 +121,7 @@ The backend API:
 | `POST /api/task` | creates a todo | ✅ yes |
 | `DELETE /api/task/{id}` | deletes a todo | ✅ yes |
 
-1. Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **backend** container, under `resources:`, you find a block that starts with `# Step 2`.
-   **Remove `# ` at the start of the 17 lines under it.** The probes of the backend must look like this:
+1. Look at the **backend** container in the same file. You don't have to change anything. It has three probes:
 
     ```yaml
               startupProbe:                   # "has Java finished starting?" The other probes wait for it
@@ -176,8 +174,7 @@ The backend API:
 
 PostgreSQL has a tool, `pg_isready`, that exits with `0` when the database accepts connections.
 
-1. Open [`todo-app-database.yaml`](todo-app-database.yaml). In the **postgres** container, under `resources:`, you find a block that starts with `# Step 3`.
-   **Remove `# ` at the start of the 10 lines under it.** It must look like this:
+1. Open [`todo-app-database.yaml`](todo-app-database.yaml) and look at the **postgres** container. You don't have to change anything. The probes are under `resources:`:
 
     ```yaml
               readinessProbe:                 # "does PostgreSQL accept connections?"

@@ -56,8 +56,7 @@ Schedules use the classic **cron syntax**. Use [crontab.guru](https://crontab.gu
 
 ### Step 2: A CronJob
 
-1. Open [`cronjob.yaml`](cronjob.yaml). In the container `hello` you find a block that starts with `# Step 2`.
-   **Remove `# ` at the start of the 4 lines under it.** It must look like this:
+1. Open [`cronjob.yaml`](cronjob.yaml) and read it. You don't have to change anything. The container `hello` runs this command:
 
     ```yaml
                 - name: hello
@@ -100,8 +99,7 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
 
 🤔 How many finished Jobs and Pods do you see? By default Kubernetes keeps the last **3 successful** and **1 failed** Job.
 
-1. Keep only the **last** successful and failed Job. In `cronjob.yaml`, under `schedule:`, you find a block that starts with `# Step 3`.
-   **Remove `# ` at the start of the 2 lines under it.** It must look like this:
+1. Look at these 2 lines in `cronjob.yaml`, right under `schedule:`. They are already there:
 
     ```yaml
       schedule: "* * * * *"      # = every minute
@@ -109,7 +107,9 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
       failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
     ```
 
-2. Apply, wait a minute or two, and check that old Jobs are cleaned up:
+    Without them, Kubernetes keeps the last **3** successful Jobs and their Pods.
+
+2. Wait a minute or two, and check that only the last Job is kept:
 
     ```bash
     kubectl apply -f cronjob.yaml
@@ -132,22 +132,17 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
                     - date; sleep 90; echo Hello from the Kubernetes cluster
     ```
 
-2. Apply and watch for ~3 minutes:
+2. Apply and watch for about 3 minutes:
 
     ```bash
     kubectl apply -f cronjob.yaml
     kubectl get pods -w
     ```
 
-    🤔 How many Pods are `Running` at the same time? For a backup job, would that be a problem?
-
-3. Prevent overlapping runs. In `cronjob.yaml` you find a block that starts with `# Step 4`, under the Step 3 lines.
-   **Remove `# ` at the start of the 1 line under it.** It must look like this:
+    ✅ **Expected result:** only **one** `hello-cronjob-...` Pod is `Running` at a time. A new run starts only when the old one is finished.
+    That's because of this line in `cronjob.yaml`:
 
     ```yaml
-      schedule: "* * * * *"      # = every minute
-      successfulJobsHistoryLimit: 1   # keep only the last successful Job (default: 3)
-      failedJobsHistoryLimit: 1       # keep only the last failed Job (default: 1)
       concurrencyPolicy: Forbid       # don't start a new run while the old one is still running
     ```
 
@@ -157,7 +152,17 @@ Wait 3–4 minutes and run `kubectl get jobs,pods`.
     | `Forbid` | Skip the new run while the old one is still running |
     | `Replace` | Stop the old run, start the new one |
 
-4. Apply and watch again: now only **one** Pod runs at a time.
+3. 🧪 See what happens **without** it: in `cronjob.yaml`, change `Forbid` to `Allow`, apply, and watch again:
+
+    ```bash
+    kubectl apply -f cronjob.yaml
+    kubectl get pods -w
+    ```
+
+    ✅ **Expected result:** now **2** Pods run at the same time, because each run takes 90 seconds but a new one starts every 60 seconds.
+    🤔 For a backup job, would that be a problem?
+
+4. Change it back to `Forbid` and apply.
 
 ### Step 5: Clean up
 

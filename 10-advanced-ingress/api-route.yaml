@@ -10,8 +10,6 @@ spec:
       match: PathPrefix(`/<YOUR_NAMESPACE>/api`)   # longer than /<YOUR_NAMESPACE>, so Traefik picks this route first for /api
       middlewares:
         - name: todo-app-strip-prefix   # from Helm: removes /<your-namespace>. /john-smith/api/info -> /api/info
-        # - name: todo-app-headers      # step 4: remove the "#" at the start of this line
-        # - name: todo-app-ratelimit    # step 5: remove the "#" at the start of this line
       services:
         - kind: Service
           name: todo-app-backend        # the backend Service, not the frontend

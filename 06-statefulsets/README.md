@@ -84,8 +84,7 @@ The Secret and the Service `todo-app-database` from module 5 **stay**. We reuse 
 
 ### Step 2: Create the StatefulSet
 
-1. Open [`todo-app-database-statefulset.yaml`](todo-app-database-statefulset.yaml). It is the database from module 5, but as a StatefulSet. At the bottom you find **two** blocks that start with `# Step 2`.
-   **Remove `# ` at the start of the lines under each of them** (4 lines + 8 lines). The end of the file must look like this:
+1. Open [`todo-app-database-statefulset.yaml`](todo-app-database-statefulset.yaml) and read it. It is the database from module 5, but as a **StatefulSet**. You don't have to change anything. The important part is at the end:
 
     ```yaml
                     secretKeyRef:

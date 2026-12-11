@@ -86,7 +86,7 @@ First, two words:
 - **Pod** = the box Kubernetes runs, for example `todo-app-database-6947d7f5c9-9sflf`. It has an IP and can hold one or more programs.
 - **Container** = one program inside that box. Our database Pod has **one** container, named `postgres`: the PostgreSQL program.
 
-This is the **whole file** [`todo-app-database-deployment.yaml`](todo-app-database-deployment.yaml) after step 5, with the disk part marked:
+This is the **whole file** [`todo-app-database-deployment-with-pvc.yaml`](todo-app-database-deployment-with-pvc.yaml) that you use in step 5, with the disk part marked:
 
 ```yaml
 apiVersion: apps/v1
@@ -268,8 +268,7 @@ You do this **3 times**. Each time the setup is better.
     ```
 
 3. Now tell the backend **where** the database is, and how to log in.
-   Open [`todo-app-deployment.yaml`](todo-app-deployment.yaml). In the **backend** container you find a block that starts with `# Step 2`.
-   **Remove `# ` at the start of the 16 lines** under it (keep the `# Step 2` line or delete it, both are fine). It must look like this:
+   Open [`todo-app-deployment-with-db.yaml`](todo-app-deployment-with-db.yaml). It is the same as `todo-app-deployment.yaml` from step 1, plus **16 new lines** in the **backend** container: the `env:` part. You don't have to change anything, only read it:
 
     ```yaml
             - name: backend
@@ -302,12 +301,10 @@ You do this **3 times**. Each time the setup is better.
     | `DB_USER` | `POSTGRES_USERNAME` |
     | `DB_PW` | `POSTGRES_PASSWORD` |
 
-    > ❗ Remove exactly `# ` (hash **and** space). Then `env:` is right under `ports:`, with the same indentation.
-
-4. Apply and check the backend logs:
+4. Apply the new file and check the backend logs:
 
     ```bash
-    kubectl apply -f todo-app-deployment.yaml
+    kubectl apply -f todo-app-deployment-with-db.yaml
     kubectl rollout status deployment todo-app-backend
     kubectl logs -f deploy/todo-app-backend
     ```
@@ -356,8 +353,7 @@ You do this **3 times**. Each time the setup is better.
 
 ### Step 5: Mount the PVC into PostgreSQL
 
-1. Open [`todo-app-database-deployment.yaml`](todo-app-database-deployment.yaml). At the bottom you find **two** blocks that start with `# Step 5`.
-   **Remove `# ` at the start of the 4 lines under each of them** (8 lines in total). The end of the file must look like this:
+1. Open [`todo-app-database-deployment-with-pvc.yaml`](todo-app-database-deployment-with-pvc.yaml). It is the same as `todo-app-database-deployment.yaml` from step 2, plus **8 new lines** at the end: the disk. You don't have to change anything, only read it. The end of the file:
 
     ```yaml
                     secretKeyRef:
@@ -398,7 +394,7 @@ You do this **3 times**. Each time the setup is better.
 2. Apply:
 
     ```bash
-    kubectl apply -f todo-app-database-deployment.yaml
+    kubectl apply -f todo-app-database-deployment-with-pvc.yaml
     kubectl rollout status deployment todo-app-database
     kubectl rollout restart deployment todo-app-backend
     ```
