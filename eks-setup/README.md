@@ -2,147 +2,352 @@
 
 ## 🎯 Goal
 
-- Know what is behind "the cluster": AWS network, EKS, worker nodes, add-ons, Traefik
-- Know how your **namespace**, your **rights** and your **kubeconfig** were made
-- Check all of it yourself with `kubectl`
+- See the **real files** that built the cluster
+- Follow the **step-by-step guide** to create the same cluster in an AWS account
+- See what was created **in your namespace**, with `kubectl`
 
-## 📖 The big picture
+Everything was created with **Terraform**: you write what you want in `.tf` files, and `terraform apply` creates it in AWS.
+Nobody clicked in the AWS console.
+
+## 📁 The files
 
 ```text
-AWS account, region eu-central-1 (Frankfurt)
-└── VPC 10.60.0.0/16  (our own network, nothing shared)
-    ├── 2 public subnets   (2 data centers)   → AWS load balancer (= <TRAINING_HOST>), NAT gateway
-    └── 2 private subnets  (2 data centers)   → worker nodes, no public IP
-        │
-        ├── EKS control plane (run by AWS)    → the API server your kubectl talks to
-        ├── 2 worker nodes  t3.large           → 2 CPUs, 8 GiB memory each. Your Pods run here
-        ├── add-ons                             → network, DNS, disks
-        ├── Traefik (installed with Helm)      → receives all traffic from outside
-        └── one namespace per participant       → john-smith, max-mustermann, ...
+cluster/
+├── terraform/
+│   ├── versions.tf               # which plugins: AWS, Kubernetes, Helm. And how to log in
+│   ├── variables.tf              # settings: region, Kubernetes version, node type, names
+│   ├── terraform.tfvars          # YOUR values: the list of participants (not in Git)
+│   ├── network.tf                # VPC, 4 subnets, internet gateway, NAT gateway
+│   ├── iam.tf                    # AWS roles for the cluster, the nodes, the disk driver
+│   ├── eks.tf                    # the EKS cluster, the worker nodes, the add-ons
+│   ├── platform.tf               # disk type gp3, Traefik (Helm chart)
+│   ├── students.tf               # per participant: namespace, quota, rights, kubeconfig
+│   ├── outputs.tf                # what Terraform prints at the end: the address
+│   └── terraform.tfstate         # Terraform's memory of what it created (not in Git)
+└── kubeconfigs/                  # created by terraform apply (not in Git)
+    ├── admin.kubeconfig          # for the trainer
+    ├── john-smith.kubeconfig     # one per participant
+    └── max-mustermann.kubeconfig
 ```
 
-Everything was created with **Terraform**: a tool where you **write** what you want in files, and `terraform apply` creates it in AWS.
-Nobody clicked in the AWS console. Delete everything = `terraform destroy`.
+> You only **change** `terraform.tfvars`. All other `.tf` files describe the cluster and stay the same.
 
-## 🧱 What was created, step by step
+## 🪜 Step by step: create the cluster on AWS
 
-| # | What | Terraform file | Why |
-|---|---|---|---|
-| 1 | **Network**: VPC, 2 public + 2 private subnets, internet gateway, NAT gateway | `network.tf` | Nodes sit in private subnets: not reachable from the internet. They reach the internet (Docker Hub!) through the NAT gateway |
-| 2 | **IAM roles**: one for the cluster, one for the nodes, one for the disk driver | `iam.tf` | AWS rights for EKS itself. No users, no passwords, no access keys |
-| 3 | **EKS cluster**, Kubernetes 1.37 | `eks.tf` | AWS runs the control plane (API server, scheduler, etcd). We don't see or manage those machines |
-| 4 | **Node group**: 2 × `t3.large` in the private subnets | `eks.tf` | About 4 participants per node. EKS replaces a broken node by itself |
-| 5 | **Add-ons** | `eks.tf` | See the table below |
-| 6 | **StorageClass `gp3`** | `platform.tf` | A PVC (module 5) automatically gets an AWS EBS disk |
-| 7 | **Traefik**, installed with a **Helm chart** (module 9!) | `platform.tf` | Traefik gets an AWS Network Load Balancer. Its address is `<TRAINING_HOST>` |
-| 8 | **Per participant**: namespace, quota, defaults, account, rights, kubeconfig | `students.tf` | See [`one-participant.yaml`](one-participant.yaml) |
+### 1. Tools on your laptop
 
-**The add-ons:**
+```bash
+brew install awscli terraform kubectl helm      # Windows: winget install Amazon.AWSCLI Hashicorp.Terraform Kubernetes.kubectl Helm.Helm
+terraform version                                # Terraform v1.15.8
+```
 
-| Add-on | What it does | You saw it in |
-|---|---|---|
-| `vpc-cni` | Gives every Pod an IP **from the VPC** (10.60.x.x) | module 3: `kubectl get pods -o wide` |
-| `kube-proxy` | Makes Service IPs work: sends traffic to the Pods behind a Service | module 3: Services |
-| `coredns` | The cluster DNS: `todo-app-backend` → Service IP | module 3: `nslookup` |
-| `aws-ebs-csi-driver` | Creates and attaches AWS disks for PVCs | module 5 |
-| `eks-pod-identity-agent` | Gives the disk driver its AWS rights, without keys | (behind the scenes) |
+### 2. Log in to AWS
 
-## 👤 How your namespace was made
+```bash
+aws sso login --profile <AWS_PROFILE>
+```
 
-For every participant, Terraform created 7 objects. [`one-participant.yaml`](one-participant.yaml) shows them as normal Kubernetes YAML:
+A browser window opens, you log in. No access keys are stored on your disk. Terraform uses this login.
 
-| # | Object | What it does for you |
-|---|---|---|
-| 1 | **Namespace** `john-smith` | Your own "folder". Your names don't clash with others |
-| 2 | **ResourceQuota** `training` | The maximum for your whole namespace: 25 Pods, 3 CPUs, 5 GiB memory, 4 disks |
-| 3 | **LimitRange** `training` | Defaults for containers without `resources:`: 50m CPU, 256Mi memory reserved, max 1Gi |
-| 4 | **ServiceAccount** `student` | "Who you are" in the cluster |
-| 5 | **Secret** `student-token` | The token of that account. It is the `token:` in your kubeconfig |
-| 6 | **RoleBinding** `student-admin` | You are **admin**, but only **in your namespace** |
-| 7 | **RoleBinding** `student-traefik` | You may also create IngressRoutes and Middlewares |
+### 3. Write the names of the participants
 
-Then Terraform wrote your **kubeconfig**: the cluster address + certificate, your token, and your namespace as default (module 0).
+```bash
+cd cluster/terraform
+cp terraform.tfvars.example terraform.tfvars
+```
+
+`terraform.tfvars`:
+
+```hcl
+students = [
+  "john-smith",
+  "max-mustermann",
+]
+```
+
+Every name becomes a namespace and a kubeconfig. Lowercase, `a-z`, `0-9` and `-` only.
+
+### 4. Download the plugins
+
+```bash
+terraform init
+```
+
+```text
+Initializing provider plugins...
+- Installing hashicorp/aws v6.x...
+- Installing hashicorp/kubernetes v2.x...
+- Installing hashicorp/helm v2.x...
+Terraform has been successfully initialized!
+```
+
+### 5. See what will be created (nothing is created yet)
+
+```bash
+terraform plan
+```
+
+```text
+  # aws_vpc.this will be created
+  # aws_eks_cluster.this will be created
+  # kubernetes_namespace_v1.student["john-smith"] will be created
+  ...
+Plan: 91 to add, 0 to change, 0 to destroy.
+```
+
+### 6. Create everything (about 15 to 20 minutes)
+
+```bash
+terraform apply          # shows the plan again, then type: yes
+```
+
+```text
+aws_vpc.this: Creating...
+aws_eks_cluster.this: Still creating... [10m0s elapsed]
+helm_release.traefik: Creation complete
+...
+Apply complete! Resources: 91 added, 0 changed, 0 destroyed.
+
+Outputs:
+training_host = "a2b4...-6a4f....elb.eu-central-1.amazonaws.com"
+```
+
+Terraform creates things in the right order by itself: first the network, then the cluster, then the nodes, then Traefik, then the namespaces.
+
+### 7. Check it and send the kubeconfigs
+
+```bash
+export KUBECONFIG=../kubeconfigs/admin.kubeconfig
+kubectl get nodes                       # 2 nodes, Ready
+kubectl -n traefik get service traefik  # EXTERNAL-IP = the training address
+ls ../kubeconfigs/                      # one file per participant
+```
+
+Send every participant **their own** kubeconfig file, privately. It contains their token.
+
+### 8. At the end: delete everything
+
+```bash
+terraform destroy        # type: yes. About 10-15 minutes
+```
+
+```text
+Destroy complete! Resources: 91 destroyed.
+```
+
+> A new participant later? Add the name to `terraform.tfvars`, run `terraform apply` again. Terraform only adds what is missing.
+
+## 🧱 What the files create: the real code (shortened)
+
+### `network.tf`: our own network
+
+```hcl
+resource "aws_vpc" "this" {
+  cidr_block = "10.60.0.0/16"                      # our own network. Your Pod IPs come from here
+}
+
+resource "aws_subnet" "public" {                   # 2x: load balancer + NAT gateway
+  count             = 2
+  cidr_block        = cidrsubnet("10.60.0.0/16", 4, count.index)
+  availability_zone = local.azs[count.index]       # 2 data centers
+}
+
+resource "aws_subnet" "private" {                  # 2x: the worker nodes. No public IP
+  count      = 2
+  cidr_block = cidrsubnet("10.60.0.0/16", 3, count.index + 4)
+}
+
+resource "aws_nat_gateway" "this" {                # nodes -> internet (Docker Hub), not the other way
+  subnet_id = aws_subnet.public[0].id
+}
+```
+
+### `eks.tf`: the cluster and the nodes
+
+```hcl
+resource "aws_eks_cluster" "this" {
+  name    = "kube-training"
+  version = "1.37"                                 # Kubernetes version
+  vpc_config {
+    subnet_ids             = concat(aws_subnet.private[*].id, aws_subnet.public[*].id)
+    endpoint_public_access = true                  # your kubectl reaches the API over the internet (443)
+  }
+}
+
+resource "aws_eks_node_group" "this" {
+  instance_types = ["t3.large"]                    # 2 CPUs, 8 GiB memory per node
+  subnet_ids     = aws_subnet.private[*].id        # nodes only in private subnets
+  scaling_config {
+    desired_size = 2                               # about 4 participants per node
+    min_size     = 1
+    max_size     = 10
+  }
+}
+```
+
+### `eks.tf`: the add-ons
+
+```hcl
+resource "aws_eks_addon" "vpc_cni"    { addon_name = "vpc-cni" }             # every Pod gets an IP from the VPC
+resource "aws_eks_addon" "kube_proxy" { addon_name = "kube-proxy" }          # makes Service IPs work
+resource "aws_eks_addon" "coredns"    { addon_name = "coredns" }             # DNS: todo-app-backend -> Service IP
+resource "aws_eks_addon" "ebs_csi"    { addon_name = "aws-ebs-csi-driver" }  # AWS disks for PVCs (module 5)
+```
+
+### `platform.tf`: Traefik, installed with Helm
+
+```hcl
+resource "helm_release" "traefik" {
+  name       = "traefik"
+  repository = "https://traefik.github.io/charts"
+  chart      = "traefik"
+  namespace  = "traefik"
+  values = [yamlencode({
+    service = { annotations = {
+      "service.beta.kubernetes.io/aws-load-balancer-type"   = "nlb"              # AWS Network Load Balancer
+      "service.beta.kubernetes.io/aws-load-balancer-scheme" = "internet-facing"  # reachable from the internet
+    } }
+  })]
+}
+```
+
+The same as `helm install traefik traefik/traefik -n traefik` (module 9), but written in Terraform.
+
+### `students.tf`: one name in the list = one namespace
+
+```hcl
+resource "kubernetes_namespace_v1" "student" {
+  for_each = toset(var.students)                   # one copy per name in terraform.tfvars
+  metadata { name = each.key }                     # each.key = "john-smith"
+}
+
+resource "kubernetes_resource_quota_v1" "student" {
+  for_each = kubernetes_namespace_v1.student
+  metadata {
+    name      = "training"
+    namespace = each.key
+  }
+  spec { hard = { pods = "25", "requests.memory" = "5Gi", "services.loadbalancers" = "0" } }
+}
+
+resource "kubernetes_role_binding_v1" "student_admin" {
+  for_each = kubernetes_service_account_v1.student
+  role_ref { kind = "ClusterRole", name = "admin" }                       # admin...
+  subject  { kind = "ServiceAccount", name = "student", namespace = each.key }   # ...only in this namespace
+}
+```
+
+Written as normal Kubernetes YAML, the same objects are in [`one-participant.yaml`](one-participant.yaml).
+
+## 👤 Your namespace: what Terraform created
+
+Real output (the namespace name is changed to `john-smith`):
+
+```text
+$ kubectl get resourcequota,limitrange,serviceaccount,rolebinding,secret
+NAME                     REQUEST                                              LIMIT
+resourcequota/training   pods: 3/25, requests.cpu: 150m/3,                   limits.memory: 3Gi/12Gi
+                         requests.memory: 768Mi/5Gi, persistentvolumeclaims: 0/4, ...
+
+NAME                  CREATED AT
+limitrange/training   2026-12-09T10:51:16Z
+
+NAME                     AGE
+serviceaccount/default   43h
+serviceaccount/student   43h          <- "you"
+
+NAME                                                    ROLE
+rolebinding.rbac.authorization.k8s.io/student-admin     ClusterRole/admin
+rolebinding.rbac.authorization.k8s.io/student-traefik   ClusterRole/training-traefik-edit
+
+NAME                   TYPE                                  DATA
+secret/student-token   kubernetes.io/service-account-token   3       <- the token in your kubeconfig
+```
 
 ## 🛠️ See it yourself
 
+Run these in **your** namespace. The output below is real (namespace name changed to `john-smith`).
+
 1. Where do your Pods run, and which IPs do they have?
 
-    ```bash
-    kubectl get pods -o wide
+    ```text
+    $ kubectl get pods -o wide
+    NAME                                READY   STATUS    IP              NODE
+    todo-app-backend-749b898464-kj4ln   1/1     Running   10.60.169.9     ip-10-60-186-34.eu-central-1.compute.internal
+    todo-app-frontend-cb94f679-j8ccs    1/1     Running   10.60.190.192   ip-10-60-186-34.eu-central-1.compute.internal
     ```
 
-    ✅ **Expected result:** Pod IPs like `10.60.1xx.xx` (from the private subnets), nodes like `ip-10-60-...compute.internal`.
+    Pod IPs `10.60.x.x` come from the VPC (`vpc-cni`). The nodes are named after their own IP in the private subnet.
 
 2. Who are you?
 
-    ```bash
-    kubectl auth whoami
+    ```text
+    $ kubectl auth whoami
+    Username    system:serviceaccount:john-smith:student
     ```
-
-    ✅ **Expected result:** `system:serviceaccount:<YOUR_NAMESPACE>:student`
 
 3. What are you allowed to do?
 
-    ```bash
-    kubectl auth can-i create deployments            # yes
-    kubectl auth can-i create ingressroutes.traefik.io  # yes
-    kubectl auth can-i get nodes                     # no: nodes belong to the whole cluster
-    kubectl auth can-i create pods -n kube-system    # no: not your namespace
-    kubectl get nodes                                # Forbidden
+    ```text
+    $ kubectl auth can-i create deployments
+    yes
+    $ kubectl auth can-i create ingressroutes.traefik.io
+    yes
+    $ kubectl auth can-i create pods -n kube-system
+    no
+    $ kubectl get nodes
+    Error from server (Forbidden): nodes is forbidden: User "system:serviceaccount:john-smith:student"
+    cannot list resource "nodes" in API group "" at the cluster scope
     ```
 
-4. Your limits and defaults:
+4. Your limits, and the defaults that were added to your Pods:
 
-    ```bash
-    kubectl describe resourcequota training
-    kubectl describe limitrange training
+    ```text
+    $ kubectl describe resourcequota training
+    Resource                Used   Hard
+    limits.memory           4Gi    12Gi
+    pods                    4      25
+    requests.cpu            200m   3
+    requests.memory         1Gi    5Gi
+
+    $ kubectl describe limitrange training
+    Type        Resource  Default Request  Default Limit
+    Container   memory    256Mi            1Gi
+    Container   cpu       50m              -
+
+    $ kubectl get pods -o yaml | grep -A4 "resources:"
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 50m
     ```
 
-    ✅ **Expected result:** `Used` and `Hard` for Pods, CPU and memory. The defaults `50m` and `256Mi`.
+    Your YAML files have no `resources:`. The LimitRange added them.
 
-5. The defaults were added to your Pods, even though your YAML had no `resources:`:
+5. Try to break the quota (ask the trainer first):
 
-    ```bash
-    kubectl get pods -o yaml | grep -A4 "resources:"
+    ```text
+    $ kubectl create deployment big --image=traefik/whoami:v1.12 --replicas=30
+    $ kubectl get deployment big
+    NAME   READY   UP-TO-DATE   AVAILABLE
+    big    8/30    8            8
+    $ kubectl get events --field-selector reason=FailedCreate
+    Error creating: pods "big-..." is forbidden: exceeded quota: training,
+    requested: limits.memory=1Gi, used: limits.memory=12Gi, limited: limits.memory=12Gi
     ```
 
-    ✅ **Expected result:** `requests: cpu: 50m, memory: 256Mi` and `limits: memory: 1Gi`.
-
-6. Try to break the quota (ask the trainer first):
-
-    ```bash
-    kubectl create deployment big --image=traefik/whoami:v1.12 --replicas=30
-    kubectl get deployment big
-    kubectl get events --field-selector reason=FailedCreate
-    ```
-
-    ✅ **Expected result:** `READY` stays below 30. The events say `exceeded quota`. The quota protects the cluster: one person can't use everything.
-
-    Clean up:
+    Only 8 of 30 Pods start: every Pod gets 1Gi, and the whole namespace may use 12Gi. Clean up:
 
     ```bash
     kubectl delete deployment big
     ```
 
-## 🧑‍🏫 What the trainer ran
-
-```bash
-aws sso login --profile <AWS_PROFILE>   # log in to AWS, no keys on disk
-cd cluster/terraform
-terraform init                          # download the AWS, Kubernetes and Helm plugins
-terraform apply                         # create everything: ~15-20 minutes
-terraform output training_host          # the address of Traefik's load balancer
-# ... the training ...
-terraform destroy                       # delete everything at the end
-```
-
-The participants are only a list of names in a settings file. One more name + `terraform apply` = one more namespace with everything above.
-
 ## 🤔 Questions
 
-1. Why do the worker nodes have no public IP? How do they download images from Docker Hub?
-2. Why can't you run `kubectl get nodes`?
-3. Your YAML has no `resources:`. Where do the `50m` / `256Mi` in your Pods come from?
-4. Why does every participant use Traefik instead of an own `LoadBalancer` Service?
+1. Which file do you change to add a participant? Which command do you run then?
+2. Why do the worker nodes have no public IP? How do they download images from Docker Hub?
+3. Why can't you run `kubectl get nodes`?
+4. Your YAML has no `resources:`. Where do the `50m` / `256Mi` in your Pods come from?
 
 ⬅️ Back to the [overview](../README.md)
