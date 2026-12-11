@@ -1,5 +1,5 @@
-# TODO: replace every <YOUR_NAMESPACE> with your namespace
-# Route by HOST NAME instead of path, with a login that Traefik checks (not the app).
+# STEP 3. A route by HOST NAME (<your-namespace>.training.local) instead of path, with a login that Traefik checks.
+# Your namespace is filled in automatically by step 0 of the README.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:

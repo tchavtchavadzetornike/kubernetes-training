@@ -1,5 +1,5 @@
-# TODO: replace every <YOUR_NAMESPACE> with your namespace
-# Same route as api-route.yaml, plus two Middlewares (steps 4 and 5). Apply middlewares.yaml first.
+# STEPS 4 + 5. The same route as api-route.yaml (same name), plus 2 Middlewares: a header and a rate limit.
+# Apply middlewares.yaml first. Your namespace is filled in automatically by step 0 of the README.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:

@@ -1,5 +1,5 @@
-# TODO: replace every <YOUR_NAMESPACE> with your namespace
-# A second, tiny app (whoami) + a route that sends 3 of 4 requests to the todo app and 1 of 4 to whoami.
+# STEP 6. A tiny second app (whoami) + a route that sends 3 of 4 requests to the todo app and 1 of 4 to whoami.
+# Your namespace is filled in automatically by step 0 of the README.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -1,4 +1,5 @@
-# Two Middlewares. They do nothing until a route uses them (api-route.yaml, steps 4 and 5).
+# STEP 4. Two Middlewares = extra steps in Traefik between the browser and your app.
+# They do nothing until a route uses them (api-route-with-middlewares.yaml).
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

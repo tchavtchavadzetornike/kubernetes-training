@@ -1,5 +1,5 @@
-# TODO: replace every <YOUR_NAMESPACE> with your namespace
-# Sends /<your-namespace>/api/... straight to the backend. The frontend is skipped.
+# STEP 2. A second route: /<your-namespace>/api/... goes DIRECTLY to the backend (not through the frontend).
+# Your namespace is filled in automatically by step 0 of the README.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
