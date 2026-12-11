@@ -204,13 +204,25 @@ You only write **how many instances** you want. The operator does the rest:
 | One address for writes | the Service `todo-db-rw` always points to the current primary |
 | One address for reads | the Service `todo-db-ro` points to the copies |
 
-> ⚠️ The operator is **not installed** on our training cluster. Installing it needs admin rights (it adds a new object type, `Cluster`, for the whole cluster). These are the steps for a cluster where it is installed.
+> ✅ On our training cluster the operator is **already installed** by the trainer, and you may create PostgreSQL clusters in your namespace. Skip step 1.
 
-**Step 1: install the operator (an admin, once per cluster)**
+**Step 1: install the operator (an admin, once per cluster. Already done here)**
 
 ```bash
 helm repo add cnpg https://cloudnative-pg.github.io/charts
 helm upgrade --install cnpg cnpg/cloudnative-pg --namespace cnpg-system --create-namespace
+```
+
+**Before step 2: make room for 3 disks.** Your namespace allows only **4** disks (PVCs). The cluster needs 3: one per instance.
+
+```bash
+kubectl get pvc
+```
+
+Keep at most **one** old disk (for example `data-todo-app-database-0`). Delete the others, for example:
+
+```bash
+kubectl delete pvc data-todo-app-database-1 todo-app-database-data --ignore-not-found
 ```
 
 **Step 2: create the database with 3 instances**
@@ -252,7 +264,23 @@ spec:
 
 ```bash
 kubectl apply -f postgres-operator/todo-db.yaml
-kubectl get pods,services,secrets
+kubectl get cluster todo-db -w
+```
+
+> The warning `This cluster has no synchronous replication configured` is OK: see "No data loss at all" below.
+
+Wait about 2 minutes until `READY` is `3` (press `Ctrl+C` to stop watching). Real output from our cluster:
+
+```text
+$ kubectl get cluster todo-db
+NAME      INSTANCES   READY   STATUS                     PRIMARY
+todo-db   3           3       Cluster in healthy state   todo-db-1
+
+$ kubectl get pods -l cnpg.io/cluster=todo-db -L role
+NAME        READY   STATUS    ROLE
+todo-db-1   1/1     Running   primary
+todo-db-2   1/1     Running   replica
+todo-db-3   1/1     Running   replica
 ```
 
 What you get:
@@ -285,18 +313,60 @@ todo-db-app                        Secret: user, password and the full address (
 
 ```bash
 kubectl apply -f postgres-operator/todo-app-deployment.yaml
+kubectl rollout status deployment todo-app-backend
 ```
 
-**Step 4: scale**
-
-Change `instances: 3` to `instances: 5` in `todo-db.yaml`, and apply again:
+Add a todo in the browser. Then check that **all 3** instances have it:
 
 ```bash
-kubectl apply -f postgres-operator/todo-db.yaml
-kubectl get pods -w
+kubectl exec todo-db-1 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
+kubectl exec todo-db-2 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
+kubectl exec todo-db-3 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
 ```
 
-`todo-db-4` and `todo-db-5` start, copy the data, and from then on get every write. The backend notices nothing: it still writes to `todo-db-rw`.
+✅ **Expected result:** your todo on all three, although the backend only wrote to the primary.
+
+**Step 4: the primary dies. What happens?**
+
+Delete the primary Pod, as if its node crashed:
+
+```bash
+kubectl delete pod todo-db-1
+kubectl get cluster todo-db -w
+```
+
+Real output from our cluster:
+
+```text
+15:09:14  pod "todo-db-1" deleted
+15:09:20  PRIMARY = todo-db-2            <- a copy became the primary, 6 seconds later
+
+NAME        ROLE
+todo-db-1   replica                      <- the old primary came back by itself, now as a copy
+todo-db-2   primary
+todo-db-3   replica
+```
+
+Add another todo in the browser: it works. The backend still writes to `todo-db-rw`, which now points to `todo-db-2`. Nobody had to do anything.
+
+**Step 5: scale**
+
+Change `instances:` in `todo-db.yaml` and apply again. On our training cluster you have room for 3 disks, so try **3 → 2 → 3**:
+
+```bash
+kubectl apply -f postgres-operator/todo-db.yaml      # after changing to instances: 2
+kubectl get pods -l cnpg.io/cluster=todo-db -L role   # one copy and its disk are gone
+kubectl apply -f postgres-operator/todo-db.yaml      # after changing back to instances: 3
+kubectl get pods -l cnpg.io/cluster=todo-db -L role   # a new copy starts
+```
+
+Check the new copy: it has **all** todos, also the ones written before it existed:
+
+```bash
+kubectl exec todo-db-3 -c postgres -- psql -U postgres -d kubernetestraining -c "SELECT id, name FROM task;"
+```
+
+In a real cluster with more disk space, `instances: 5` works the same way.
 
 **Optional: no data loss at all**
 
