@@ -46,7 +46,7 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
     kubectl exec deploy/todo-app-frontend -- nslookup todo-app-backend
     ```
 
-    ✅ **Expected result:** `Name: todo-app-backend.<YOUR_NAMESPACE>.svc.cluster.local`
+    ✅ **Expected result:** a line `Address 1: 172.20.x.x todo-app-backend.<YOUR_NAMESPACE>.svc.cluster.local`. (Ignore the line `can't resolve '(null)'`.)
 
     | Part | Meaning |
     |---|---|
@@ -60,7 +60,7 @@ Request: http://<TRAINING_HOST>/john-smith/api/info
     kubectl exec deploy/todo-app-frontend -- cat /etc/resolv.conf
     ```
 
-    ✅ **Expected result:** a line `search <YOUR_NAMESPACE>.svc.cluster.local svc.cluster.local cluster.local`.
+    ✅ **Expected result:** a line starting with `search <YOUR_NAMESPACE>.svc.cluster.local svc.cluster.local cluster.local`.
     A short name is tried with these endings, so `todo-app-backend` becomes `todo-app-backend.<YOUR_NAMESPACE>.svc.cluster.local`.
 
 3. Call the backend of **another participant**. Ask your neighbor for their namespace:
@@ -181,7 +181,7 @@ So far every route used the **path**. A route can also use the **host name**: th
     1..20 | ForEach-Object { curl.exe -s -o NUL -w "%{http_code} " http://<TRAINING_HOST>/<YOUR_NAMESPACE>/api/info }
     ```
 
-    ✅ **Expected result:** first some `200`, then `429` (= Too Many Requests). Traefik protects your backend from too many requests.
+    ✅ **Expected result:** a mix of `200` and `429` (= Too Many Requests). Traefik protects your backend from too many requests.
 
     > The limit in `middlewares.yaml`: 2 requests per second, short peaks up to 4.
 
